@@ -1210,6 +1210,9 @@ class V2Input extends StatefulWidget {
   final int minLines;
   final bool multiline;
   final double? minHeight;
+  /// no extra space above and below the text: exactly [minHeight] tall
+  /// (the search box, the same height as the filter bar above it)
+  final bool compact;
   final String? icon;
   final Widget? trailing;
   final bool obscure;
@@ -1227,6 +1230,7 @@ class V2Input extends StatefulWidget {
     this.minLines = 1,
     this.multiline = false,
     this.minHeight,
+    this.compact = false,
     this.icon,
     this.trailing,
     this.obscure = false,
@@ -1307,7 +1311,7 @@ class _V2InputState extends State<V2Input> {
                 border: InputBorder.none,
                 counterText: '',
                 contentPadding: EdgeInsets.symmetric(
-                  vertical: widget.multiline ? 0 : 12,
+                  vertical: widget.multiline || widget.compact ? 0 : 12,
                 ),
                 hintText: widget.hint,
                 hintStyle: v2Text(size: 14, color: c.tx3),
@@ -1973,9 +1977,12 @@ class ListSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.v;
+    // as tall as the filter bar (Seg: 32 + 4 + 4 + borders)
     return V2Input(
       controller: controller,
       hint: hint,
+      compact: true,
+      minHeight: 42,
       icon: V2Icons.search,
       onChanged: (_) => onChanged(),
       trailing: controller.text.isEmpty
