@@ -354,6 +354,12 @@ class _MyReportsTabState extends State<_MyReportsTab> {
           ],
         ),
       )),
+      // fixed: stays in view while the list scrolls
+      if (s.reports.isNotEmpty && !searchScrolls(context))
+        contentWidth(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: ListSearch(controller: search, hint: 'Search my reports', onChanged: () => setState(() {})),
+        )),
 
       Expanded(
         child: MBody(onRefresh: s.load, children: [
@@ -363,8 +369,7 @@ class _MyReportsTabState extends State<_MyReportsTab> {
             Note.text(s.error!, icon: V2Icons.alert),
             V2Button('Try again', block: true, onPressed: s.load),
           ] else ...[
-          // at the top of the list (scrolls away on a short screen)
-          if (s.reports.isNotEmpty)
+          if (s.reports.isNotEmpty && searchScrolls(context))
             ListSearch(controller: search, hint: 'Search my reports', onChanged: () => setState(() {})),
           if (reports.isEmpty)
             Note.text(

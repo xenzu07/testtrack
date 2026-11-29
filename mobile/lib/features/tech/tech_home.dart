@@ -204,6 +204,11 @@ class _HomeTabState extends State<_HomeTab> {
           ),
         ],
       ),
+      if (!loading && error == null && sorted.isNotEmpty && !searchScrolls(context))
+        contentWidth(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: ListSearch(controller: search, hint: 'Search my jobs', onChanged: () => setState(() {})),
+        )),
       Expanded(
         child: MBody(
           top: 4,
@@ -231,7 +236,8 @@ class _HomeTabState extends State<_HomeTab> {
             ] else if (sorted.isEmpty)
               Note.text('No jobs right now. New jobs from the GSO appear here.', icon: V2Icons.info)
             else ...[
-              ListSearch(controller: search, hint: 'Search my jobs', onChanged: () => setState(() {})),
+              if (searchScrolls(context))
+                ListSearch(controller: search, hint: 'Search my jobs', onChanged: () => setState(() {})),
               if (shown.isEmpty) Note.text('Nothing matches "$q".', icon: V2Icons.info),
               for (final j in shown) _JobCard(job: j, onOpen: () => onOpen(j['id'] as String)),
             ],

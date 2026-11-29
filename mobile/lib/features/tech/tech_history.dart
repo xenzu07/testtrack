@@ -121,6 +121,12 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
             ],
           ),
         )),
+      // fixed: stays in view while the list scrolls
+      if (items.isNotEmpty && !searchScrolls(context))
+        contentWidth(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: ListSearch(controller: search, hint: 'Search jobs', onChanged: () => setState(() {})),
+        )),
 
       Expanded(
         child: MBody(
@@ -136,9 +142,7 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
               Note.text(error!, icon: V2Icons.alert),
               V2Button('Try again', block: true, onPressed: load),
             ] else ...[
-            // one place at the top of the list (keeps focus while typing; scrolls
-            // away on a short screen)
-            if (items.isNotEmpty)
+            if (items.isNotEmpty && searchScrolls(context))
               ListSearch(controller: search, hint: 'Search jobs', onChanged: () => setState(() {})),
             if (shown.isEmpty)
               Note.text(

@@ -1995,6 +1995,10 @@ class ListSearch extends StatelessWidget {
   }
 }
 
+/// The search box stays fixed above the list, except on a very short screen
+/// (a phone held sideways), where it scrolls with the list to leave room.
+bool searchScrolls(BuildContext context) => MediaQuery.sizeOf(context).height < 450;
+
 /// Whether a report or job matches a search: every word typed must appear in
 /// its text (category, place, description, numbers, people, status).
 bool matchesSearch(Map item, String query) {
