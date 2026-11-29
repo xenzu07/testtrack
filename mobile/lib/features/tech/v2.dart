@@ -1650,10 +1650,16 @@ class BackTop extends StatelessWidget {
         onPressed: onBack ?? () => Navigator.maybePop(context),
       ),
       Expanded(
-        child: Text(
-          title,
-          textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: v2Text(size: 16, weight: FontWeight.w700, color: context.v.tx),
+        // one line: shrinks on a narrow phone instead of breaking mid-word
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: centered ? Alignment.center : Alignment.centerLeft,
+          child: Text(
+            title,
+            maxLines: 1,
+            textAlign: centered ? TextAlign.center : TextAlign.start,
+            style: v2Text(size: 16, weight: FontWeight.w700, color: context.v.tx),
+          ),
         ),
       ),
       if (trailing != null)

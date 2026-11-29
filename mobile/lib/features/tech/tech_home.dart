@@ -282,8 +282,8 @@ class _JobCard extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Flexible(child: jobStatus(job, long: false)),
-          const Spacer(),
+          // the status on the left, the time or Overdue at the right end
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: jobStatus(job, long: false))),
           if (fresh)
             rowEnd(context, Meta(timeAgoShort(job['updatedAt'] as String? ?? job['createdAt'] as String)))
           else if (overdue)

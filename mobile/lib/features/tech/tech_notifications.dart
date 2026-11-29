@@ -145,6 +145,8 @@ class _Row extends StatelessWidget {
     final c = context.v;
     final unread = n['readAt'] == null;
     final look = _look(n);
+    // a 320 px phone: a smaller icon and tighter gaps give the text room
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return Material(
       color: unread ? c.s2 : Colors.transparent,
       child: InkWell(
@@ -160,10 +162,10 @@ class _Row extends StatelessWidget {
               }
             : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 16, vertical: 14),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            IconSquare(look.icon, look.color),
-            const SizedBox(width: 12),
+            IconSquare(look.icon, look.color, size: narrow ? 34 : 40, iconSize: narrow ? 17 : 20, radius: narrow ? 10 : 12),
+            SizedBox(width: narrow ? 10 : 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -171,37 +173,38 @@ class _Row extends StatelessWidget {
                     child: Text('${n['title']}', style: v2Text(size: 14.5, weight: FontWeight.w700, color: c.tx, height: 1.35)),
                   ),
                   const SizedBox(width: 8),
-                  // the time hugs the right edge (capped on narrow phones with large text)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 80),
-                    child: Text(_ago(n['createdAt'] as String),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: v2Text(size: 12.5, color: c.tx3)),
+                  // the unread dot, then the time at the right edge (capped on narrow
+                  // phones with large text); tap the dot to mark just this one as read
+                  if (unread)
+                    Semantics(
+                      button: true,
+                      label: 'Mark as read',
+                      child: Tooltip(
+                        message: 'Mark as read',
+                        child: InkResponse(
+                          radius: 18,
+                          onTap: () => context.read<NotificationsController>().markRead(n),
+                          child: const SizedBox(width: 22, height: 20, child: Align(alignment: Alignment.centerLeft, child: UnreadDot())),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 80),
+                      child: Text(_ago(n['createdAt'] as String),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: v2Text(size: 12.5, color: c.tx3)),
+                    ),
                   ),
                 ]),
                 const SizedBox(height: 2),
-                Sub('${n['body']}', size: 13.5),
+                Sub('${n['body']}', size: narrow ? 13 : 13.5),
               ]),
             ),
-            if (unread) ...[
-              const SizedBox(width: 12),
-              // tap the dot to mark just this one as read, without opening it
-              Semantics(
-                button: true,
-                label: 'Mark as read',
-                child: Tooltip(
-                  message: 'Mark as read',
-                  child: InkResponse(
-                    radius: 18,
-                    onTap: () => context.read<NotificationsController>().markRead(n),
-                    child: const SizedBox(width: 28, height: 28, child: Align(alignment: Alignment.topCenter, child: Padding(padding: EdgeInsets.only(top: 4), child: UnreadDot()))),
-                  ),
-                ),
-              ),
-            ],
           ]),
         ),
       ),

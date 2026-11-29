@@ -264,8 +264,7 @@ class _HomeTab extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Flexible(child: status),
-          const Spacer(),
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: status)),
           if (when != null) rowEnd(context, Meta(when, align: TextAlign.right)),
         ]),
         const SizedBox(height: 14),
