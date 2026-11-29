@@ -4,9 +4,7 @@ import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../auth/account_menu.dart' show ChangePasswordDialog;
 import '../auth/auth_provider.dart';
-import '../notifications/notifications.dart';
 import '../survey/skills_survey_screen.dart';
-import 'tech_notifications.dart';
 import 'v2.dart';
 
 class TechProfileTab extends StatefulWidget {
@@ -65,7 +63,6 @@ class _TechProfileTabState extends State<TechProfileTab> {
   Widget build(BuildContext context) {
     final c = context.v;
     final u = context.watch<AuthProvider>().user;
-    final unread = context.watch<NotificationsController>().unread;
     final theme = context.watch<ThemeController>();
 
     return Column(children: [
@@ -94,18 +91,17 @@ class _TechProfileTabState extends State<TechProfileTab> {
                 ],
               ]),
             ),
+            // as on the reporter's Profile: Dark mode on its own, account changes below
+            // (Notifications is the bell on the Job tab)
             CardRows([
-              _row(V2Icons.bell, 'Notifications',
-                  trailing: unread > 0 ? CountBadge(unread, hot: true) : null,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TechNotificationsScreen()))),
+              _row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
+            ]),
+            CardRows([
               _row(V2Icons.cap, 'Update my skills',
                   trailing: takenAt == null ? null : Meta('Taken ${shortLocalDay(takenAt)}'), onTap: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const SkillsSurveyScreen()));
                 load();
               }),
-              _row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
-            ]),
-            CardRows([
               _row(V2Icons.lock, 'Change password',
                   onTap: () => showDialog(context: context, builder: (_) => const ChangePasswordDialog())),
               _row(V2Icons.devices, 'Sign out of all devices', onTap: signOutEverywhere),
