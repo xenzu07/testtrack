@@ -139,13 +139,16 @@ class _LoginScreenState extends State<LoginScreen> {
     return V2Scope(
       child: Builder(builder: (context) {
         final c = context.v;
+        // a short phone: less space between the parts, so the form fits without scrolling
+        final compact = MediaQuery.sizeOf(context).height < 720;
+        final gap = compact ? 18.0 : 28.0;
         return Scaffold(
           backgroundColor: c.bg,
           body: SafeArea(
             child: Stack(children: [
               Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                  padding: EdgeInsets.fromLTRB(24, compact ? 24 : 48, 24, 24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 400),
                     child: AutofillGroup(
@@ -154,11 +157,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Center(
                             child: Container(
-                              width: 64,
-                              height: 64,
+                              width: compact ? 52 : 64,
+                              height: compact ? 52 : 64,
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: c.acf, borderRadius: BorderRadius.circular(20)),
-                              child: const V2Icon(V2Icons.building, size: 30, color: Colors.white),
+                              decoration: BoxDecoration(color: c.acf, borderRadius: BorderRadius.circular(compact ? 16 : 20)),
+                              child: V2Icon(V2Icons.building, size: compact ? 26 : 30, color: Colors.white),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -167,11 +170,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: v2Text(size: 22, weight: FontWeight.w800, spacing: -0.3, color: c.tx, height: 1.3)),
                           const SizedBox(height: 2),
                           const Meta('CvSU Imus · General Services', align: TextAlign.center),
-                          const SizedBox(height: 28),
+                          SizedBox(height: gap),
                           const Center(child: H1('Sign in', size: 24)),
                           const SizedBox(height: 4),
                           const Sub('Use the account given to you by the GSO.', align: TextAlign.center),
-                          const SizedBox(height: 28),
+                          SizedBox(height: gap),
                           V2Field('Email',
                               child: V2Input(
                                 controller: email,
@@ -179,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 autofill: const [AutofillHints.email],
                                 hint: 'name@cvsu.edu.ph',
                               )),
-                          const SizedBox(height: 28),
+                          SizedBox(height: compact ? 14 : 20),
                           V2Field('Password',
                               child: V2Input(
                                 controller: password,
@@ -199,13 +202,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 12),
                             Text(error!, style: v2Text(size: 13.5, color: c.red)),
                           ],
-                          const SizedBox(height: 28),
+                          SizedBox(height: gap),
                           V2Button('Sign in', kind: BtnKind.pri, size: BtnSize.lg, block: true, busy: busy, onPressed: submit),
-                          const SizedBox(height: 28),
-                          const Meta(
-                            'Students, faculty, staff and technicians sign in here.\nForgot your password? Ask the GSO to reset it.',
-                            align: TextAlign.center,
-                          ),
+                          SizedBox(height: compact ? 16 : 24),
+                          const Meta('Forgot your password? Ask the GSO to reset it.', align: TextAlign.center),
                         ],
                       ),
                     ),
