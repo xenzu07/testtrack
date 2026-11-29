@@ -104,10 +104,10 @@ export default function RoutingQueuePage() {
             <option value="">All priorities</option>
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
-                {p} {PRIORITY_LABEL[p]} ({countOf(p)})
+                {p} {PRIORITY_LABEL[p]}
               </option>
             ))}
-            {(countOf('none') > 0 || priority === 'none') && <option value="none">Not scored ({countOf('none')})</option>}
+            {(countOf('none') > 0 || priority === 'none') && <option value="none">Not scored</option>}
           </select>
           {narrowed && (
             <button

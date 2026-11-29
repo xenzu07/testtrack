@@ -556,7 +556,7 @@ export function DuplicatesPanel({
 
       {data.linkedCopies.length > 0 && (
         <>
-          <h3 className="small-head">Linked reports of this problem ({data.linkedCopies.length})</h3>
+          <h3 className="small-head">Linked reports of this problem</h3>
           <ul className="item-list">
             {data.linkedCopies.map((r) => (
               <li key={r.id} className="dup-row">

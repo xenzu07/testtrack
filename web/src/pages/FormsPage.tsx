@@ -77,14 +77,6 @@ export default function FormsPage() {
           ].some((v) => (v ?? '').toLowerCase().includes(q))),
     );
   }, [forms, status, search]);
-  // how many of the forms in view have each priority (shown in the menu)
-  const byPriority = useMemo(
-    () =>
-      Object.fromEntries(
-        PRIORITIES.map((p) => [p, matching.filter((f) => PRIORITY_FROM_URGENCY[f.urgency] === p).length]),
-      ) as Record<PriorityLevel, number>,
-    [matching],
-  );
   const shown = priority ? matching.filter((f) => PRIORITY_FROM_URGENCY[f.urgency] === priority) : matching;
   const narrowed = Boolean(search.trim() || priority);
 
@@ -155,7 +147,7 @@ export default function FormsPage() {
           <option value="">All priorities</option>
           {PRIORITIES.map((p) => (
             <option key={p} value={p}>
-              {p} {PRIORITY_LABEL[p]} ({byPriority[p]})
+              {p} {PRIORITY_LABEL[p]}
             </option>
           ))}
         </select>

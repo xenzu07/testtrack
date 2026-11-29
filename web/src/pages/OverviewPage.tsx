@@ -265,7 +265,7 @@ export default function OverviewPage() {
                   aria-expanded={allUrgent}
                   onClick={() => setAllUrgent((v) => !v)}
                 >
-                  {allUrgent ? 'Show fewer' : `See all (${urgentOpen.length})`}
+                  {allUrgent ? 'Show fewer' : 'See all'}
                 </button>
               )}
             </div>
