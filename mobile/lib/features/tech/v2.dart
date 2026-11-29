@@ -1735,11 +1735,19 @@ class V2BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.v;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.s1,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
+    // tablets: a panel as wide as the page content, rounded like the cards
+    final wide = MediaQuery.sizeOf(context).width > contentMaxWidth + 1;
+    final bar = Container(
+      decoration: wide
+          ? BoxDecoration(
+              color: c.s1,
+              border: Border.all(color: c.line),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            )
+          : BoxDecoration(
+              color: c.s1,
+              border: Border(top: BorderSide(color: c.line)),
+            ),
       padding: EdgeInsets.fromLTRB(
         8,
         8,
@@ -1821,6 +1829,8 @@ class V2BottomNav extends StatelessWidget {
         ],
       )),
     );
+    // same side edges as the cards above it
+    return wide ? contentWidth(Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: bar)) : bar;
   }
 }
 
