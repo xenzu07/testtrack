@@ -244,6 +244,22 @@ void main() {
       await checkScreen(t, 'Notifications', () => const TechNotificationsScreen());
     });
 
+    testWidgets('Notifications: tap the dot to mark one as read', (t) async {
+      final posted = <String>[];
+      fakeServer.respond = (o) {
+        if (o.method == 'POST' && o.path.startsWith('/notifications/')) {
+          posted.add(o.path);
+          return {'unread': 3};
+        }
+        return null;
+      };
+      await checkScreen(t, 'Mark one read', () => const TechNotificationsScreen(), act: (t) async {
+        await _tap(t, find.byTooltip('Mark as read').first);
+      });
+      expect(posted, isNotEmpty);
+      expect(posted.every((p) => p.endsWith('/read')), isTrue);
+    });
+
     testWidgets('Notifications: five at a time, Load older shows five more', (t) async {
       fakeServer.respond = (o) => o.path == '/notifications'
           ? {

@@ -152,6 +152,13 @@ class _Row extends StatelessWidget {
           context.read<NotificationsController>().markRead(n);
           openNotificationTarget(n);
         },
+        // long-press: mark as read without opening
+        onLongPress: unread
+            ? () {
+                context.read<NotificationsController>().markRead(n);
+                v2Snack(context, 'Marked as read.');
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -181,7 +188,19 @@ class _Row extends StatelessWidget {
             ),
             if (unread) ...[
               const SizedBox(width: 12),
-              const Padding(padding: EdgeInsets.only(top: 4), child: UnreadDot()),
+              // tap the dot to mark just this one as read, without opening it
+              Semantics(
+                button: true,
+                label: 'Mark as read',
+                child: Tooltip(
+                  message: 'Mark as read',
+                  child: InkResponse(
+                    radius: 18,
+                    onTap: () => context.read<NotificationsController>().markRead(n),
+                    child: const SizedBox(width: 28, height: 28, child: Align(alignment: Alignment.topCenter, child: Padding(padding: EdgeInsets.only(top: 4), child: UnreadDot()))),
+                  ),
+                ),
+              ),
             ],
           ]),
         ),
