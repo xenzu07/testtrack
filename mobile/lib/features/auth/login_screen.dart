@@ -155,13 +155,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // long-press the logo: server settings (for testing)
                           Center(
+                            child: GestureDetector(
+                            onLongPress: busy ? null : openServerSettings,
                             child: Container(
                               width: compact ? 52 : 64,
                               height: compact ? 52 : 64,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(color: c.acf, borderRadius: BorderRadius.circular(compact ? 16 : 20)),
                               child: V2Icon(V2Icons.building, size: compact ? 26 : 30, color: Colors.white),
+                            ),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -215,8 +219,11 @@ class _LoginScreenState extends State<LoginScreen> {
               Positioned(
                 top: 8,
                 right: 12,
-                child: V2IconButton(V2Icons.devices,
-                    tooltip: 'Server settings', plain: true, onPressed: busy ? null : openServerSettings),
+                // the theme: a moon in dark mode (tap for light), a sun in light mode
+                child: V2IconButton(context.watch<ThemeController>().isDark ? V2Icons.moon : V2Icons.sun,
+                    tooltip: context.watch<ThemeController>().isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                    plain: true,
+                    onPressed: () => context.read<ThemeController>().toggle()),
               ),
             ]),
           ),
