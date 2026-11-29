@@ -19,6 +19,13 @@ export default function FormsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? '') as FormStatus | '';
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
   const [forms, setForms] = useState<JobOrderFormView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +51,25 @@ export default function FormsPage() {
     () => Object.fromEntries(STATUSES.map((s) => [s, forms.filter((f) => f.status === s).length])) as Record<FormStatus, number>,
     [forms],
   );
-  const shown = status ? forms.filter((f) => f.status === status) : forms;
+  // the tab counts always reflect the full list; search narrows the rows
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return forms.filter(
+      (f) =>
+        (!status || f.status === status) &&
+        (!q ||
+          [
+            f.formNo,
+            f.requesterName,
+            f.department,
+            f.contactNumber,
+            f.categoryName,
+            f.locationText,
+            f.workRequested,
+            f.report?.jobOrder?.jobOrderNo ?? '',
+          ].some((v) => (v ?? '').toLowerCase().includes(q))),
+    );
+  }, [forms, status, search]);
 
   return (
     <div>
@@ -59,12 +84,37 @@ export default function FormsPage() {
       <FilterTabs
         label="Status"
         value={status}
-        onChange={(v) => setParams(v ? { status: v } : {}, { replace: true })}
+        onChange={(v) => setParam('status', v)}
         items={[
           { value: '', label: 'All', count: forms.length },
           ...STATUSES.map((s) => ({ value: s, label: LABEL[s], count: counts[s], alert: s === 'SUBMITTED' })),
         ]}
       />
+
+      <div className="filters">
+        <input
+          className="search"
+          type="search"
+          placeholder="Search forms"
+          aria-label="Search form number, requester, department, issue, place or job order"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setParam('q', e.target.value);
+          }}
+        />
+        {search && (
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              setSearch('');
+              setParam('q', '');
+            }}
+          >
+            Clear search
+          </button>
+        )}
+      </div>
 
       {error && <ErrorBox message={error} onRetry={() => void load()} />}
       {!error && shown.length > 0 && <p className="click-hint">Select a row to open the form.</p>}
@@ -115,7 +165,11 @@ export default function FormsPage() {
               {!loading && shown.length === 0 && (
                 <tr className="row-empty">
                   <td colSpan={7} className="muted center">
-                    {forms.length === 0 ? 'No Job Order Forms yet.' : 'No forms with this status.'}
+                    {forms.length === 0
+                      ? 'No Job Order Forms yet.'
+                      : search.trim()
+                        ? `No forms match “${search.trim()}”${status ? ` in ${LABEL[status]}` : ''}.`
+                        : 'No forms with this status.'}
                   </td>
                 </tr>
               )}
