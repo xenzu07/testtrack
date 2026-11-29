@@ -219,7 +219,7 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [
-          IconSquare.trade(jo['tradeUnit']?['name'] as String?),
+          IconSquare.category(r['category']?['name'] as String?),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

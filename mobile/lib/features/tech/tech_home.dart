@@ -237,7 +237,7 @@ class _JobCard extends StatelessWidget {
       onTap: onOpen,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          IconSquare.trade(job['tradeUnit']?['name'] as String?),
+          IconSquare.category(r['category']?['name'] as String?),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
