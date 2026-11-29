@@ -103,7 +103,6 @@ export default function FormsPage() {
         <div className="page-actions">
           <ArchiveSwitch
             archived={archived}
-            count={archiveInfo?.formsArchived}
             onChange={(a) => {
               setSearch('');
               setParams(a ? { view: 'archived' } : {}, { replace: true });

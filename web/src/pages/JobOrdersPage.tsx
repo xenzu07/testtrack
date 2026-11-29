@@ -130,14 +130,13 @@ export default function JobOrdersPage() {
           <h1>{archived ? 'Archived job orders' : 'Job Orders'}</h1>
           <p className="muted subtitle">
             {archived
-              ? `${shown.length} of ${jobs.length} archived job order${jobs.length === 1 ? '' : 's'}. Open one to see it or restore it to the list.`
+              ? 'Closed job orders moved out of the list. Open one to see it or restore it to the list.'
               : `${shown.length} of ${jobs.length} job order${jobs.length === 1 ? '' : 's'}, overdue and highest priority first`}
           </p>
         </div>
         <div className="page-actions">
           <ArchiveSwitch
             archived={archived}
-            count={archiveInfo?.archived}
             onChange={(a) => {
               setSearch('');
               setParams(a ? { view: 'archived' } : {}, { replace: true });

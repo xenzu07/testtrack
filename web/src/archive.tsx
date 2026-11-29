@@ -35,11 +35,9 @@ export const ArchiveIcon = ({ size = 16 }: { size?: number }) => (
 /** Header button: open the archive, or go back to the list. */
 export function ArchiveSwitch({
   archived,
-  count,
   onChange,
 }: {
   archived: boolean;
-  count: number | undefined;
   onChange: (archived: boolean) => void;
 }) {
   return archived ? (
@@ -49,7 +47,7 @@ export function ArchiveSwitch({
   ) : (
     <button type="button" className="btn archive-switch" onClick={() => onChange(true)} title="Finished work moved out of this list">
       <ArchiveIcon />
-      Archive{count !== undefined && <span className="tab-count">{count}</span>}
+      Archive
     </button>
   );
 }
@@ -64,7 +62,7 @@ export function ArchiveNote({
 }: {
   /** what happens automatically, e.g. "Accepted forms move to the archive 7 days after acceptance." */
   text: string;
-  /** how many could be archived now */
+  /** how many could be archived now (the button shows only when there are some) */
   count: number;
   /** [one, many], e.g. ['accepted form', 'accepted forms'] */
   noun: [string, string];
@@ -76,7 +74,6 @@ export function ArchiveNote({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<number | null>(null);
-  const word = (n: number) => (n === 1 ? noun[0] : noun[1]);
 
   async function archiveAll() {
     setBusy(true);
@@ -96,14 +93,14 @@ export function ArchiveNote({
     <div className="archive-note" role="status">
       <ArchiveIcon size={18} />
       <span className="archive-note-text">
-        {done !== null ? `Archived ${done} ${word(done)}. ` : ''}
+        {done !== null ? `Archived ${noun[1]}. ` : ''}
         {text}
       </span>
       {count > 0 &&
         (confirming ? (
           <span className="archive-confirm">
             <span>
-              Archive all {count} {word(count)} now?
+              Archive all {noun[1]} now?
             </span>
             <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void archiveAll()}>
               {busy ? 'Archiving...' : 'Archive'}
@@ -114,7 +111,7 @@ export function ArchiveNote({
           </span>
         ) : (
           <button type="button" className="btn btn-small" onClick={() => setConfirming(true)}>
-            Archive all now ({count})
+            Archive all now
           </button>
         ))}
       {error && <span className="error-text small">{error}</span>}

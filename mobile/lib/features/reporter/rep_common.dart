@@ -252,7 +252,7 @@ Future<void> archiveAllListed(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Archive ${ids.length} ${ids.length == 1 ? noun.substring(0, noun.length - 1) : noun}?',
+      title: Text('Archive all $noun?',
           style: v2Text(size: 18, weight: FontWeight.w700, color: ctx.v.tx)),
       content: Text('Everything under $section moves to your archive. You can open one there and unarchive it any time.',
           style: v2Text(color: ctx.v.tx2)),
@@ -264,9 +264,8 @@ Future<void> archiveAllListed(
   );
   if (ok != true || !context.mounted) return;
   try {
-    final res = await ApiClient.instance.dio.post(path, data: {'ids': ids});
-    final n = (res.data is Map ? res.data['archived'] : null) as int? ?? ids.length;
-    if (context.mounted) v2Snack(context, 'Archived $n ${n == 1 ? noun.substring(0, noun.length - 1) : noun}.');
+    await ApiClient.instance.dio.post(path, data: {'ids': ids});
+    if (context.mounted) v2Snack(context, 'Archived. Find them under your archive.');
     await reload();
   } catch (e) {
     if (context.mounted) v2Snack(context, errorMessage(e));
