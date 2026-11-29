@@ -188,8 +188,15 @@ class _HomeTab extends StatelessWidget {
           onRefresh: onRefresh,
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              const Expanded(child: H2('My jobs')),
-              if (!loading && error == null) Flexible(child: Meta('$fresh New · $active Active', align: TextAlign.right)),
+              const H2('My jobs'),
+              const SizedBox(width: 12),
+              // the rest of the row, right-aligned: at the right end, and it can wrap
+              // on a small phone with large text
+              Expanded(
+                child: !loading && error == null
+                    ? Meta('$fresh New · $active Active', align: TextAlign.right)
+                    : const SizedBox.shrink(),
+              ),
             ]),
             if (loading)
               Padding(

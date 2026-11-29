@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/realtime.dart';
+import '../reporter/rep_common.dart' show OptGrid;
 import 'v2.dart';
 
 /// True when [job] was offered to this technician and still needs an answer.
@@ -321,9 +322,12 @@ class _TechJobScreenState extends State<TechJobScreen> {
       final ok = chip == 'Other' ? details.text.trim().length >= 3 : true;
       return [
         const SheetHead("What's holding it up?", 'The job pauses and the reporter is told why.'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in reasons) V2Chip(r, on: chip == r, onTap: () => setSheet(() => chip = r)),
-        ]),
+        // equal buttons, two per row
+        OptGrid<String>(
+          options: [for (final r in reasons) (r, r)],
+          value: chip,
+          onChanged: (r) => setSheet(() => chip = r),
+        ),
         if (isMaterials)
           V2Field('Materials needed',
               child: V2Input(controller: materials, hint: 'Example: Spotlight ballast, 70W · 1 pc'))
