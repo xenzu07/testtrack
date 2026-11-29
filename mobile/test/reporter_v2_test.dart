@@ -30,6 +30,20 @@ void main() {
       expect(needsYou({'status': 'ASSIGNED', 'jobOrderForm': null, 'duplicateOfId': 'x'}), isFalse);
     });
 
+    test('only finished reports can go to the reporter archive', () {
+      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': null}), isTrue);
+      expect(reportFinished({'status': 'IN_PROGRESS', 'duplicateOfId': null}), isFalse);
+      // a linked duplicate is finished once its main report closed
+      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': 'm', 'duplicateOf': {'status': 'IN_PROGRESS'}}), isFalse);
+      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': 'm', 'duplicateOf': {'status': 'CLOSED'}}), isTrue);
+    });
+
+    test('an archived report just says Archived', () {
+      expect(reportStatus({'status': 'CLOSED', 'reporterArchivedAt': '2026-12-01T00:00:00Z'}).text, 'Archived');
+      // the GSO's archive does not change the reporter's view
+      expect(reportStatus({'status': 'CLOSED', 'archivedAt': '2026-12-01T00:00:00Z'}).text, 'Closed');
+    });
+
     test('priority label follows the urgency', () {
       expect(priorityOf({'urgency': 'CRITICAL'}), 'P1');
       expect(priorityOf({'urgency': 'LOW'}), 'P4');

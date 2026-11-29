@@ -161,6 +161,10 @@ model Report {
   archivedById        String?
   archivedBy          User?                @relation("ReportArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
   unarchivedAt        DateTime?
+  // the reporter's own archive on the phone (separate from the GSO's above):
+  // by hand, or automatically some days after the report closed
+  reporterArchivedAt   DateTime?
+  reporterUnarchivedAt DateTime?
 
   @@index([priority])
   @@index([needsReview])
@@ -222,6 +226,10 @@ model JobAssignment {
   jobOrder      JobOrder         @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
   technician    User             @relation("AssignmentTechnician", fields: [technicianId], references: [id])
   assignedBy    User             @relation("AssignmentAssigner", fields: [assignedById], references: [id])
+  // the technician's own archive on the phone (History), by hand or
+  // automatically some days after the job was finished, declined or withdrawn
+  techArchivedAt   DateTime?
+  techUnarchivedAt DateTime?
 
   @@index([jobOrderId, assignedAt])
   @@index([technicianId, status])

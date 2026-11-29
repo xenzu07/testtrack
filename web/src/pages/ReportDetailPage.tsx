@@ -1067,7 +1067,7 @@ function ArchiveStage({ report, onDone }: { report: Report; onDone: () => void }
       label="Archive"
       tag={<span className="badge f-ARCHIVED">Archived</span>}
       title="In the archive"
-      lead={`Archived ${formatDateTime(report.archivedAt)}${report.archivedBy ? ` by ${report.archivedBy.fullName}` : ' automatically'}. It is hidden from the job order and form lists and from the reporter's and technician's lists, and still counts in Analytics.`}
+      lead={`Archived ${formatDateTime(report.archivedAt)}${report.archivedBy ? ` by ${report.archivedBy.fullName}` : ' automatically'}. It is hidden from the Job Orders and Forms lists and still counts in Analytics. Reporters and technicians keep their own archive on their phones.`}
     >
       <div className="btn-row">
         <button type="button" className="btn" disabled={busy} onClick={() => void change(false)}>

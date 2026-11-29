@@ -53,7 +53,7 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
             const BackTop('Archived reports'),
             Expanded(
               child: MBody(bottom: 32, onRefresh: load, children: [
-                Text('Finished reports moved out of My Reports. Tap one to see its details.',
+                Text('Finished reports move here 7 days after closing, or when you archive them. Open one and use ⋮ to unarchive it.',
                     style: v2Text(size: 13.5, color: c.tx2)),
                 if (loading)
                   Padding(padding: const EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: c.ac)))
@@ -63,13 +63,28 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
                 ] else if (reports.isEmpty)
                   Note.text('Nothing archived yet.', icon: V2Icons.info)
                 else
-                  CardRows([for (final r in reports) _row(context, r)]),
+                  for (final g in _byMonth().entries) ...[
+                    Padding(padding: const EdgeInsets.only(top: 4), child: H2(g.key)),
+                    CardRows([for (final r in g.value) _row(context, r)]),
+                  ],
               ]),
             ),
           ]),
         );
       }),
     );
+  }
+
+  // month groups, newest first (as the technician's History)
+  Map<String, List<Map<String, dynamic>>> _byMonth() {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    final now = DateTime.now();
+    for (final r in reports) {
+      final d = DateTime.tryParse('${reachedAt(r, 'CLOSED') ?? r['createdAt']}')?.toLocal() ?? now;
+      final key = d.year == now.year ? monthName(d.month) : '${monthName(d.month)} ${d.year}';
+      groups.putIfAbsent(key, () => []).add(r);
+    }
+    return groups;
   }
 
   Widget _row(BuildContext context, Map<String, dynamic> r) {
@@ -79,10 +94,13 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
       if (r['feedback'] != null) 'you rated ${r['feedback']['rating']}',
     ].join(' · ');
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => RepReportDetailScreen(reportId: r['id'] as String)),
-      ),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => RepReportDetailScreen(reportId: r['id'] as String)),
+        );
+        load();
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [

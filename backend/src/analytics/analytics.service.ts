@@ -31,7 +31,7 @@ import {
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma, Role, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { archivedWhere } from '../archive/archive.service';
+import { techArchivedWhere } from '../archive/personal-archive.service';
 import { TechniciansService } from '../technicians/technicians.service';
 import {
   OverviewQueryDto,
@@ -148,9 +148,7 @@ export class AnalyticsService {
       this.prisma.jobAssignment.findMany({
         where: {
           technicianId,
-          ...(archived === undefined
-            ? {}
-            : { jobOrder: { report: archivedWhere(archived) } }),
+          ...(archived === undefined ? {} : techArchivedWhere(archived)),
         },
         orderBy: { assignedAt: 'desc' },
         take: 50,

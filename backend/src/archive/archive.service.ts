@@ -26,6 +26,7 @@ import {
 } from '@nestjs/common';
 import { FormStatus, Prisma, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { PersonalArchiveService, mobileArchiveAfterDays } from './personal-archive.service';
 
 const DAY_MS = 86_400_000;
 const SWEEP_EVERY_MS = 60 * 60 * 1000; // hourly
@@ -55,15 +56,19 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private startTimer: NodeJS.Timeout | null = null;
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private personal?: PersonalArchiveService,
+  ) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
-    if (archiveAfterDays() === 0 && formArchiveAfterDays() === 0) return;
+    if (archiveAfterDays() === 0 && formArchiveAfterDays() === 0 && mobileArchiveAfterDays() === 0) return;
     // shortly after start (a sleeping free server wakes up here), then hourly
     const run = () => {
       void this.sweep().catch((e) => this.log.warn(`Automatic archive failed: ${e}`));
       void this.sweepForms().catch((e) => this.log.warn(`Automatic form archive failed: ${e}`));
+      void this.personal?.sweep().catch((e) => this.log.warn(`Automatic phone archive failed: ${e}`));
     };
     this.startTimer = setTimeout(run, 30_000);
     this.timer = setInterval(run, SWEEP_EVERY_MS);

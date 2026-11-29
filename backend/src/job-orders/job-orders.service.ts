@@ -299,13 +299,9 @@ export class JobOrdersService {
   }
 
   // cancelled duplicates are left out, as in findAll
-  findAssigned(technicianId: string, archived = false) {
+  findAssigned(technicianId: string) {
     return this.prisma.jobOrder.findMany({
-      where: {
-        technicianId,
-        status: { not: Status.CANCELLED },
-        report: archivedWhere(archived),
-      },
+      where: { technicianId, status: { not: Status.CANCELLED } },
       include: jobInclude,
       orderBy: { createdAt: 'desc' },
     });
@@ -323,9 +319,33 @@ export class JobOrdersService {
       user.role === Role.TECHNICIAN && job.technicianId === user.userId;
     const isOwnReporter =
       user.role === Role.REPORTER && job.report.reporterId === user.userId;
+    // a technician also sees, read only, a job they declined or that was
+    // given to someone else (it is in their History)
+    const myOffers =
+      user.role === Role.TECHNICIAN
+        ? await this.prisma.jobAssignment.findMany({
+            where: { jobOrderId: id, technicianId: user.userId },
+            orderBy: { assignedAt: 'desc' },
+            select: { status: true, techArchivedAt: true },
+          })
+        : [];
 
-    if (!isStaff && !isOwnTechnician && !isOwnReporter) {
+    if (!isStaff && !isOwnTechnician && !isOwnReporter && myOffers.length === 0) {
       throw new ForbiddenException('You cannot view this job order');
+    }
+    if (user.role === Role.TECHNICIAN) {
+      // whether they archived it in their History (their own archive)
+      const myArchivedAt =
+        myOffers.length > 0 && myOffers.every((m) => m.techArchivedAt)
+          ? myOffers.map((m) => m.techArchivedAt!).sort((a, b) => b.getTime() - a.getTime())[0]
+          : null;
+      return {
+        ...job,
+        myArchivedAt,
+        // not theirs any more: read only, with their last answer
+        notMine: !isOwnTechnician,
+        myAnswer: myOffers[0]?.status ?? null,
+      };
     }
     if (!isStaff) return job;
     const assignments = await this.prisma.jobAssignment.findMany({

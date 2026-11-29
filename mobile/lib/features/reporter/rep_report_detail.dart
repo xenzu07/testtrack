@@ -223,11 +223,33 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       if (r['duplicateOfId'] == null && (r['jobOrderForm'] != null || r['status'] != 'CLOSED'))
         const PopupMenuItem(value: 'form', child: Text('Job Order Form')),
       if (needsRating(r)) const PopupMenuItem(value: 'rate', child: Text('Rate the repair')),
+      if (r['reporterArchivedAt'] != null)
+        const PopupMenuItem(value: 'unarchive', child: Text('Unarchive'))
+      else if (reportFinished(r))
+        const PopupMenuItem(value: 'archive', child: Text('Archive')),
       const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
     ]);
     if (choice == 'form') openForm();
     if (choice == 'rate') rateSheet();
+    if (choice == 'archive' || choice == 'unarchive') setArchived(choice == 'archive');
     if (choice == 'refresh') load();
+  }
+
+  // the reporter's own archive: tidies My Reports only
+  Future<void> setArchived(bool archive) async {
+    final path = '/me/archive/reports/${widget.reportId}';
+    try {
+      if (archive) {
+        await ApiClient.instance.dio.post(path);
+      } else {
+        await ApiClient.instance.dio.delete(path);
+      }
+      if (!mounted) return;
+      v2Snack(context, archive ? 'Archived. Find it under Archived reports.' : 'Back in My Reports.');
+      await load(silent: true);
+    } catch (e) {
+      if (mounted) v2Snack(context, errorMessage(e));
+    }
   }
 
   Widget _content() {

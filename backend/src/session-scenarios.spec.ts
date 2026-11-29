@@ -203,10 +203,10 @@ describe('lists leave out duplicates', () => {
     await svc.findAll(Status.CLOSED);
     expect(prisma.jobOrder.findMany.mock.calls[1][0].where).toEqual({ status: Status.CLOSED, report: active });
     await svc.findAssigned('tech1');
+    // the technician's job list is not affected by any archive
     expect(prisma.jobOrder.findMany.mock.calls[2][0].where).toEqual({
       technicianId: 'tech1',
       status: { not: Status.CANCELLED },
-      report: active,
     });
     // the archive view lists only archived ones
     await svc.findAll(undefined, true);

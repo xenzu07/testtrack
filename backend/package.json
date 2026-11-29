@@ -36,7 +36,8 @@
     "db:phase6": "prisma db execute --file prisma/sql/006_phase6_job_order_forms.sql --schema prisma/schema.prisma",
     "db:phase8": "prisma db execute --file prisma/sql/007_phase8_notifications.sql --schema prisma/schema.prisma",
     "db:archive": "prisma db execute --file prisma/sql/008_archive.sql --schema prisma/schema.prisma",
-    "db:form-archive": "prisma db execute --file prisma/sql/009_form_archive.sql --schema prisma/schema.prisma"
+    "db:form-archive": "prisma db execute --file prisma/sql/009_form_archive.sql --schema prisma/schema.prisma",
+    "db:personal-archive": "prisma db execute --file prisma/sql/010_personal_archive.sql --schema prisma/schema.prisma"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

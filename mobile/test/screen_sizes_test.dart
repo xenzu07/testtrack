@@ -244,6 +244,47 @@ void main() {
       await checkScreen(t, 'Notifications', () => const TechNotificationsScreen());
     });
 
+    testWidgets('a finished job can be archived from the ⋮ menu', (t) async {
+      final posted = <String>[];
+      fakeServer.respond = (o) {
+        if (o.path == '/job-orders/j1') return {...job('CLOSED'), 'myArchivedAt': null};
+        if (o.path.startsWith('/me/archive/')) {
+          posted.add('${o.method} ${o.path}');
+          return {'ok': true};
+        }
+        return null;
+      };
+      await checkScreen(t, 'Closed job menu', () => const TechJobScreen(jobId: 'j1'), act: (t) async {
+        await _tap(t, find.byTooltip('More'));
+        expect(find.text('Archive'), findsOneWidget);
+        await _tap(t, find.text('Archive'));
+      });
+      expect(posted, isNotEmpty);
+      expect(posted.toSet(), {'POST /me/archive/jobs/j1'});
+    });
+
+    testWidgets('a declined job opens read only and can be archived like any other', (t) async {
+      final posted = <String>[];
+      fakeServer.respond = (o) {
+        if (o.path == '/job-orders/j1') {
+          return {...job('IN_PROGRESS'), 'notMine': true, 'myAnswer': 'DECLINED', 'myArchivedAt': null};
+        }
+        if (o.path.startsWith('/me/archive/')) {
+          posted.add('${o.method} ${o.path}');
+          return {'ok': true};
+        }
+        return null;
+      };
+      await checkScreen(t, 'Declined job', () => const TechJobScreen(jobId: 'j1'), act: (t) async {
+        // no work buttons on someone else's job
+        expect(find.text('Finish job'), findsNothing);
+        expect(find.text('Accept job'), findsNothing);
+        await _tap(t, find.byTooltip('More'));
+        await _tap(t, find.text('Archive'));
+      });
+      expect(posted.toSet(), {'POST /me/archive/jobs/j1'});
+    });
+
     testWidgets('Archived jobs (asks the server for the archive)', (t) async {
       final asked = <String>[];
       fakeServer.respond = (o) {
@@ -323,6 +364,35 @@ void main() {
         await _tap(t, find.text('Sign and send report'));
         await _scrollAll(t);
       });
+    });
+
+    testWidgets('a closed report can be archived and unarchived from the ⋮ menu', (t) async {
+      final posted = <String>[];
+      var archived = false;
+      fakeServer.respond = (o) {
+        if (o.path == '/reports/r1') {
+          return {...report(status: 'CLOSED', form: form()), 'reporterArchivedAt': archived ? '2026-12-01T00:00:00Z' : null};
+        }
+        if (o.path.startsWith('/me/archive/')) {
+          posted.add('${o.method} ${o.path}');
+          return {'ok': true};
+        }
+        return null;
+      };
+      await checkScreen(t, 'Closed report menu', () => const RepReportDetailScreen(reportId: 'r1'), role: 'REPORTER', act: (t) async {
+        await _tap(t, find.byTooltip('More'));
+        expect(find.text('Archive'), findsOneWidget);
+        await _tap(t, find.text('Archive'));
+      });
+      expect(posted.toSet(), {'POST /me/archive/reports/r1'});
+      posted.clear();
+      archived = true;
+      await checkScreen(t, 'Archived report menu', () => const RepReportDetailScreen(reportId: 'r1'), role: 'REPORTER', act: (t) async {
+        await _tap(t, find.byTooltip('More'));
+        expect(find.text('Unarchive'), findsOneWidget);
+        await _tap(t, find.text('Unarchive'));
+      });
+      expect(posted.toSet(), {'DELETE /me/archive/reports/r1'});
     });
 
     testWidgets('Archived reports (asks the server for the archive)', (t) async {

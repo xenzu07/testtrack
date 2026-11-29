@@ -97,17 +97,18 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
           bottom: widget.archived ? 32 : 110,
           children: [
             if (widget.archived)
-              Text('Finished jobs moved out of History. Tap one to see its details.',
+              Text('Finished jobs move here 7 days after they end, or when you archive them. Open one and use ⋮ to unarchive it.',
                   style: v2Text(size: 13.5, color: c.tx2)),
-            Seg<_Filter>(
-              selected: filter,
-              onChanged: (f) => setState(() => filter = f),
-              options: [
-                (_Filter.all, 'All ${items.length}'),
-                (_Filter.closed, 'Closed ${items.where(_closed).length}'),
-                (_Filter.declined, 'Declined ${items.where(_declined).length}'),
-              ],
-            ),
+            if (!widget.archived)
+              Seg<_Filter>(
+                selected: filter,
+                onChanged: (f) => setState(() => filter = f),
+                options: [
+                  (_Filter.all, 'All ${items.length}'),
+                  (_Filter.closed, 'Closed ${items.where(_closed).length}'),
+                  (_Filter.declined, 'Declined ${items.where(_declined).length}'),
+                ],
+              ),
             if (loading)
               Padding(padding: const EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: c.ac)))
             else if (error != null) ...[
@@ -147,11 +148,10 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
     final r = jo['report'] as Map;
     final loc = r['location'] as Map? ?? const {};
     final where = [loc['building'], loc['room']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
-    final accepted = h['status'] == 'ACCEPTED';
     final hours = h['hoursToComplete'] as num?;
 
-    final String when;
-    final Widget status;
+    String when;
+    Widget status;
     if (h['status'] == 'DECLINED') {
       when = 'Offered ${shortLocalDay(h['assignedAt'])}';
       status = const V2Tag('Declined', tone: TagTone.bad);
@@ -171,8 +171,20 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
               : const StatusDot('Checking', StKind.check);
     }
 
+    if (widget.archived) {
+      final outcome = switch (h['status']) {
+        'DECLINED' => 'Declined',
+        'CANCELLED' => 'Given to another technician',
+        _ => jo['status'] == 'CANCELLED' ? 'Merged' : 'Closed',
+      };
+      when = when.startsWith('Merged') ? when : '$outcome · $when';
+      status = const StatusDot('Archived', StKind.neutral);
+    }
     return InkWell(
-      onTap: accepted ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => TechJobScreen(jobId: jo['id']))) : null,
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => TechJobScreen(jobId: jo['id'])));
+        load();
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [

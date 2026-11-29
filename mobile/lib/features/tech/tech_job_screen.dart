@@ -9,10 +9,21 @@ import '../../core/realtime.dart';
 import 'v2.dart';
 
 /// True when [job] was offered to this technician and still needs an answer.
-bool awaitingMyAnswer(Map job) => job['status'] == 'ASSIGNED' && job['assignmentStatus'] == 'PENDING';
+bool awaitingMyAnswer(Map job) =>
+    job['notMine'] != true && job['status'] == 'ASSIGNED' && job['assignmentStatus'] == 'PENDING';
+
+/// A job they declined or that went to someone else: shown read only.
+bool notMine(Map job) => job['notMine'] == true;
 
 /// Status line of a job as the technician sees it (dot + words, or a tag).
 Widget jobStatus(Map job, {bool long = true}) {
+  // in their own archive: just "Archived", as for reporters
+  if (job['myArchivedAt'] != null) return const StatusDot('Archived', StKind.neutral);
+  if (notMine(job)) {
+    return job['myAnswer'] == 'DECLINED'
+        ? const StatusDot('You declined', StKind.wait)
+        : const StatusDot('Given to another technician', StKind.neutral);
+  }
   if (awaitingMyAnswer(job)) return const V2Tag('New job for you', tone: TagTone.good);
   switch (job['status']) {
     case 'ASSIGNED':
@@ -31,8 +42,6 @@ Widget jobStatus(Map job, {bool long = true}) {
     case 'COMPLETED':
       return const StatusDot('Waiting for the GSO check', StKind.check);
     case 'CLOSED':
-      // finished and moved out of History
-      if ((job['report'] as Map?)?['archivedAt'] != null) return const StatusDot('Archived', StKind.neutral);
       return const StatusDot('Closed', StKind.done);
     case 'CANCELLED':
       return const StatusDot('Cancelled', StKind.neutral);
@@ -536,12 +545,56 @@ class _TechJobScreenState extends State<TechJobScreen> {
 
   Widget? _topRight(Map j) {
     if (awaitingMyAnswer(j)) return Meta(timeAgoShort(j['updatedAt'] as String? ?? j['createdAt'] as String));
-    if (j['status'] == 'IN_PROGRESS') {
+    if (j['status'] == 'IN_PROGRESS' && !notMine(j)) {
       return Builder(
         builder: (b) => V2IconButton(V2Icons.dots, tooltip: 'More: report a delay', plain: true, onPressed: () => _moreMenu(b)),
       );
     }
+    if (_finished(j)) {
+      return Builder(
+        builder: (b) => V2IconButton(V2Icons.dots, tooltip: 'More', plain: true, onPressed: () => _finishedMenu(b)),
+      );
+    }
     return null;
+  }
+
+  // done for this technician: closed or merged away (only these can be archived)
+  bool _finished(Map j) =>
+      notMine(j) || j['status'] == 'CLOSED' || j['status'] == 'CANCELLED' || j['myArchivedAt'] != null;
+
+  Future<void> _finishedMenu(BuildContext anchor) async {
+    final j = job!;
+    final box = anchor.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(anchor).context.findRenderObject() as RenderBox;
+    final pos = RelativeRect.fromRect(
+      Rect.fromPoints(box.localToGlobal(Offset(0, box.size.height), ancestor: overlay),
+          box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay)),
+      Offset.zero & overlay.size,
+    );
+    final archived = j['myArchivedAt'] != null;
+    final choice = await showMenu<String>(context: anchor, position: pos, items: [
+      PopupMenuItem(value: 'archive', child: Text(archived ? 'Unarchive' : 'Archive')),
+      const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+    ]);
+    if (choice == 'archive') setArchived(!archived);
+    if (choice == 'refresh') load();
+  }
+
+  // the technician's own archive: tidies their History only
+  Future<void> setArchived(bool archive) async {
+    final path = '/me/archive/jobs/${widget.jobId}';
+    try {
+      if (archive) {
+        await ApiClient.instance.dio.post(path);
+      } else {
+        await ApiClient.instance.dio.delete(path);
+      }
+      if (!mounted) return;
+      v2Snack(context, archive ? 'Archived. Find it under Archived jobs.' : 'Back in History.');
+      await load(silent: true);
+    } catch (e) {
+      if (mounted) v2Snack(context, errorMessage(e));
+    }
   }
 
   Widget _body(Map<String, dynamic> j) {
@@ -567,7 +620,15 @@ class _TechJobScreenState extends State<TechJobScreen> {
           const SizedBox(height: 8),
           H1(r['category']['name'] as String, size: 22),
         ]),
-        if (status == 'DELAYED' && delay != null) _pausedNote(delay),
+        if (notMine(j))
+          Note.text(
+            j['myAnswer'] == 'DECLINED'
+                ? 'You declined this job. It stays in your History for reference.'
+                : 'This job was given to another technician. It stays in your History for reference.',
+            icon: V2Icons.info,
+          )
+        else if (status == 'DELAYED' && delay != null)
+          _pausedNote(delay),
         MCard(
           child: Column(children: [
             FactLine(V2Icons.pin, placeText(r['location'] as Map)),
@@ -722,6 +783,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
   }
 
   Widget? _bar(Map<String, dynamic> j) {
+    if (notMine(j) || j['myArchivedAt'] != null) return null; // read only
     final status = j['status'];
     if (awaitingMyAnswer(j)) {
       return StickyBar(children: [

@@ -8,7 +8,7 @@ import {
 import { Prisma, Role, Status, Urgency } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { archivedWhere } from '../archive/archive.service';
+import { reporterArchivedWhere } from '../archive/personal-archive.service';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
@@ -33,7 +33,10 @@ const INTERNAL_FIELDS = [
   'needsReview',
   'reviewedAt',
   'reviewedById',
-  // who archived it (a coordinator's name) stays with the staff
+  // the GSO's archive stays with the staff (reporters have their own:
+  // reporterArchivedAt)
+  'archivedAt',
+  'unarchivedAt',
   'archivedById',
   'archivedBy',
 ] as const;
@@ -351,7 +354,7 @@ export class ReportsService {
 
   async findMine(userId: string, archived = false) {
     const reports = await this.prisma.report.findMany({
-      where: { reporterId: userId, ...archivedWhere(archived) },
+      where: { reporterId: userId, ...reporterArchivedWhere(archived) },
       include: reportInclude,
       orderBy: { createdAt: 'desc' },
     });

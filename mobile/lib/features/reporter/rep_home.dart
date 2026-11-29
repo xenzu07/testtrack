@@ -367,7 +367,7 @@ class _MyReportsTabState extends State<_MyReportsTab> {
             if (filter == _Filter.done && done.isEmpty) Note.text('Closed reports appear here.', icon: V2Icons.info),
           ],
           // finished reports move to the archive some days after closing
-          if (!s.loading && s.error == null && filter != _Filter.open)
+          if (!s.loading && s.error == null)
             Center(
               child: TextLink('View archived reports', onTap: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const RepArchivedScreen()));

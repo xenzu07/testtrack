@@ -55,8 +55,8 @@ export class JobOrdersController {
 
   @Roles(Role.TECHNICIAN)
   @Get('assigned')
-  assigned(@Req() req: any, @Query('archived') archived?: string) {
-    return this.jobs.findAssigned(req.user.userId, archived === 'true');
+  assigned(@Req() req: any) {
+    return this.jobs.findAssigned(req.user.userId);
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)
