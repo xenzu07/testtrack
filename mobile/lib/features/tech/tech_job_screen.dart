@@ -683,18 +683,12 @@ class _TechJobScreenState extends State<TechJobScreen> {
     );
   }
 
-  // the delay reasons, always in two rows as in the design:
-  //   Waiting for materials · Needs another trade
-  //   Can't access the room · Other
-  Widget _reasonChips(String selected, ValueChanged<String>? onTap) {
-    Widget chip(String r) => V2Chip(r, on: r == selected, onTap: () => onTap?.call(r));
-    Widget row(List<String> rs) => Wrap(spacing: 8, runSpacing: 8, children: [for (final r in rs) chip(r)]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      row(['Waiting for materials', 'Needs another trade']),
-      const SizedBox(height: 8),
-      row(["Can't access the room", 'Other']),
-    ]);
-  }
+  // the delay reasons, in this order, as many on a row as fit: two rows on a
+  // phone, one row on a wider screen
+  Widget _reasonChips(String selected, ValueChanged<String>? onTap) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final r in const ['Waiting for materials', 'Needs another trade', "Can't access the room", 'Other'])
+          V2Chip(r, on: r == selected, onTap: () => onTap?.call(r)),
+      ]);
 
   // why the job is paused, laid out like the "What's holding it up?" sheet
   Widget _pausedNote(Map d) {
