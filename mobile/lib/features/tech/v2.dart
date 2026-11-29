@@ -1337,8 +1337,11 @@ class V2Chip extends StatelessWidget {
           child: Container(
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            child: Text(
+            // only as wide as its label (alignment on the Container would
+            // stretch the chip to the whole row)
+            child: Center(
+              widthFactor: 1,
+              child: Text(
               label,
               // a long room name stays on one line, shortened with "..."
               maxLines: 1,
@@ -1349,6 +1352,7 @@ class V2Chip extends StatelessWidget {
                 color: on ? c.ac : c.tx2,
                 height: 1,
               ),
+            ),
             ),
           ),
         ),
