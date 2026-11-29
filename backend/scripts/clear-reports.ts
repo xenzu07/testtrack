@@ -90,7 +90,7 @@ async function main() {
     priorityAdjustments: await prisma.priorityAdjustment.count(),
     duplicateFlags: await prisma.duplicateFlag.count(),
     jobOrderForms: forms.length,
-    reportNotifications: await prisma.notification.count({ where: { OR: [{ reportId: { not: null } }, { jobOrderId: { not: null } }] } }),
+    reportNotifications: await prisma.notification.count({ where: { OR: [{ reportId: { not: null } }, { jobOrderId: { not: null } }, { formId: { not: null } }] } }),
     storageFiles: paths.size,
   };
   console.table(counts);
@@ -102,7 +102,7 @@ async function main() {
 
   await prisma.$transaction(
     async (tx) => {
-      await tx.notification.deleteMany({ where: { OR: [{ reportId: { not: null } }, { jobOrderId: { not: null } }] } });
+      await tx.notification.deleteMany({ where: { OR: [{ reportId: { not: null } }, { jobOrderId: { not: null } }, { formId: { not: null } }] } });
       await tx.feedback.deleteMany({});
       await tx.materialDelay.deleteMany({});
       await tx.jobAssignment.deleteMany({});
