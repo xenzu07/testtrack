@@ -123,12 +123,22 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   bool get descOk => desc.text.trim().length >= 10;
 
   /// Scrolls [key]'s part into view (after the frame that builds it).
-  void reveal(GlobalKey key) {
+  void reveal(GlobalKey key, {double alignment = 0.1}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = key.currentContext;
       if (ctx != null) {
-        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, alignment: 0.1);
+        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, alignment: alignment);
       }
+    });
+  }
+
+  /// The cursor in "Describe it", with the box in the middle of the screen:
+  /// once now, and again when the keyboard has opened (it shrinks the screen).
+  void focusDescription() {
+    descFocus.requestFocus();
+    reveal(descKey, alignment: 0.5);
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (mounted && step == 1) reveal(descKey, alignment: 0.5);
     });
   }
 
@@ -201,8 +211,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         if (categoryId == null) {
           reveal(catKey);
         } else if (!descOk) {
-          reveal(descKey);
-          descFocus.requestFocus();
+          focusDescription();
         } else {
           reveal(photoKey);
         }
@@ -269,8 +278,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     // stays on this step (Next moves on); a description still too short gets the cursor
     if (step == 1 && !descOk) {
       setState(() => tried.add(1));
-      reveal(descKey);
-      descFocus.requestFocus();
+      focusDescription();
     }
   }
 
@@ -559,13 +567,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         child: InkWell(
           onTap: () {
             setState(() => categoryId = cat['id'] as String);
-            // next: the description, then the photo
-            if (!descOk) {
-              reveal(descKey);
-              descFocus.requestFocus();
-            } else if (photo == null) {
-              reveal(photoKey);
-            }
+            // next: the description, centred on screen with the cursor in it
+            focusDescription();
           },
           child: Container(
             constraints: const BoxConstraints(minHeight: 98),
