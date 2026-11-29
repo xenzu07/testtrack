@@ -32,6 +32,7 @@ export default function OverviewPage() {
   const [jobs, setJobs] = useState<JobOrder[]>([]);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [loading, setLoading] = useState(true);
+  const [allUrgent, setAllUrgent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
@@ -251,13 +252,25 @@ export default function OverviewPage() {
           <div className="card">
             <div className="card-head">
               <h2>Open high-priority reports</h2>
-              <Link to="/queue">Pending reports</Link>
+              {urgentOpen.length > URGENT_SHOWN && (
+                <button
+                  type="button"
+                  className="see-all"
+                  aria-expanded={allUrgent}
+                  onClick={() => setAllUrgent((v) => !v)}
+                >
+                  {allUrgent ? 'Show fewer' : `See all (${urgentOpen.length})`}
+                  <span className={`see-all-ic${allUrgent ? ' is-up' : ''}`} aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+              )}
             </div>
             {urgentOpen.length === 0 ? (
               <p className="muted">No high-priority reports yet.</p>
             ) : (
-              <ul className="item-list">
-                {urgentOpen.slice(0, 6).map((r) => (
+              <ul className={`item-list${allUrgent ? ' is-expanded' : ''}`}>
+                {(allUrgent ? urgentOpen : urgentOpen.slice(0, URGENT_SHOWN)).map((r) => (
                   <li key={r.id}>
                     <Link to={`/reports/${r.id}`} className="item-link">
                       <span className="item-main">
@@ -279,7 +292,7 @@ export default function OverviewPage() {
           <div className="card">
             <div className="card-head">
               <h2>Recent activity</h2>
-              <Link to="/queue">Pending reports</Link>
+              <SeeAll to="/notifications" what="activity" />
             </div>
             {recent.length === 0 ? (
               <p className="muted">No reports yet.</p>
@@ -312,7 +325,7 @@ export default function OverviewPage() {
         <div className="card">
           <div className="card-head">
             <h2>Technician workload</h2>
-            <Link to="/technicians">All technicians</Link>
+            <SeeAll to="/technicians" what="technicians" />
           </div>
           {busiest.length > 0 && <WorkloadLegend />}
           {busiest.length === 0 ? (
@@ -334,5 +347,21 @@ export default function OverviewPage() {
       </div>
 
     </div>
+  );
+}
+
+// how many high-priority reports the card lists before "See all"
+const URGENT_SHOWN = 6;
+
+// "See all →" in a card head: one wording everywhere, with the full meaning
+// for screen readers
+function SeeAll({ to, what }: { to: string; what: string }) {
+  return (
+    <Link to={to} className="see-all" aria-label={`See all ${what}`}>
+      See all
+      <span className="see-all-ic" aria-hidden="true">
+        →
+      </span>
+    </Link>
   );
 }
