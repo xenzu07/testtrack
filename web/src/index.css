@@ -6,17 +6,19 @@
    chips fully round). Dark mode is the default. State colours (pink-red,
    orange, blue, violet, teal) are reserved for status, never decoration. */
 :root {
-  --bg: #f2f6f3;
+  /* light: a greyer page so white cards stand out; borders and text dark
+     enough to read (muted passes 4.5:1 on the page and on a card) */
+  --bg: #e8eee9;
   --surface: #ffffff;
-  --surface-2: #f6f9f7;
-  --hover: #edf3ef;
-  --field: #ecf2ee;
-  --border: #e3ebe6;
-  --border-strong: #d1ddd5;
-  --text: #15291e;
-  --text-2: #3f5448;
-  --muted: #7b8d83;
-  --accent: #15964f;
+  --surface-2: #f3f7f4;
+  --hover: #eaf1ec;
+  --field: #f4f7f5;
+  --border: #d5dfd8;
+  --border-strong: #bccac1;
+  --text: #0e2117;
+  --text-2: #2e4337;
+  --muted: #56695e;
+  --accent: #128a48;
   --accent-dark: #0e7a3e;
   --accent-soft: #e6f5ec;
   --accent-grad: linear-gradient(135deg, #3cc274 0%, #15964f 55%, #0b7a3b 100%);
@@ -48,7 +50,7 @@
 
   --radius: 18px;
   --radius-sm: 12px;
-  --shadow-card: 0 12px 32px rgba(21, 41, 30, 0.06), 0 2px 6px rgba(21, 41, 30, 0.04);
+  --shadow-card: 0 1px 2px rgba(21, 41, 30, 0.08), 0 8px 24px rgba(21, 41, 30, 0.07);
   --shadow-pop: 0 20px 48px rgba(21, 41, 30, 0.16), 0 4px 12px rgba(21, 41, 30, 0.08);
   --shadow-accent: 0 3px 8px rgba(21, 41, 30, 0.14);
   --sidebar: 248px;
@@ -1524,3 +1526,23 @@ td .see-all { margin: -6px -10px; }
 .page-head > .page-actions, .page-head > .head-badges { min-height: 42px; align-self: flex-start; }
 .head-badges > .icon-btn:last-child { margin-left: auto; }
 @media (max-width: 700px) { .page-head > .head-badges { width: 100%; } }
+
+/* light mode: cards and fields get a visible edge (dark mode keeps its look) */
+:root:not([data-theme='dark']) .card { box-shadow: 0 0 0 1px var(--border), var(--shadow-card); }
+:root:not([data-theme='dark']) select, :root:not([data-theme='dark']) input:not([type='checkbox']):not([type='radio']), :root:not([data-theme='dark']) textarea { border-color: var(--border); }
+:root:not([data-theme='dark']) select:focus, :root:not([data-theme='dark']) input:focus, :root:not([data-theme='dark']) textarea:focus { border-color: var(--accent); }
+
+/* sign in: labelled fields with placeholders, the password with a show/hide eye */
+.login-card .field { gap: 8px; margin-bottom: 16px; font-weight: 600; }
+.login-card .field input { min-height: 48px; font-size: 15px; width: 100%; }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 48px; }
+.pw-eye {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  width: 38px; height: 38px; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.pw-eye:hover { color: var(--text); background: var(--hover); }
+.pw-eye:focus-visible { outline: 2px solid var(--focus); }
+.pw-eye svg { width: 19px; height: 19px; }
+.login-help { text-align: center; margin: 16px 0 0; font-size: 13px; }
