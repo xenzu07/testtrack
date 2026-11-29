@@ -331,8 +331,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       final shown = options.where((o) => o.toLowerCase().contains(q.text.trim().toLowerCase())).toList();
       return [
         H2(title, size: 20),
-        if (options.length > 8)
-          V2Input(controller: q, hint: 'Search', onChanged: (_) => setSheet(() {})),
+        // always searchable, as the department list
+        V2Input(controller: q, hint: 'Search', onChanged: (_) => setSheet(() {})),
         ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.5),
           child: SingleChildScrollView(child: CardRows([
