@@ -1740,6 +1740,10 @@ class V2BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.v;
+    // every label the same size (they shrink together on a narrow phone)
+    final width = MediaQuery.sizeOf(context).width.clamp(0, contentMaxWidth).toDouble();
+    final labelSize = evenTextSize(context, [for (final it in items) it.label], (width - 16) / items.length - 8,
+        size: 11.5, weight: FontWeight.w600, scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3));
     return Container(
       decoration: BoxDecoration(
         color: c.s1,
@@ -1791,17 +1795,20 @@ class V2BottomNav extends StatelessWidget {
                               color: i == index ? c.ac : c.tx3,
                             ),
                             const SizedBox(height: 4),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
+                            SizedBox(
+                              width: double.infinity,
                               child: Text(
                                 items[i].label,
                                 maxLines: 1,
+                                softWrap: false,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.clip,
                                 // large system text would push the bar out
                                 // of its 50 px row
                                 textScaler: MediaQuery.textScalerOf(context)
                                     .clamp(maxScaleFactor: 1.3),
                                 style: v2Text(
-                                  size: 11.5,
+                                  size: labelSize,
                                   weight: FontWeight.w600,
                                   color: i == index ? c.ac : c.tx3,
                                   height: 1.2,
@@ -1946,8 +1953,42 @@ class SheetHead extends StatelessWidget {
 
 /* ----------------------------------------------------------------- helpers */
 
-void v2Snack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+/// A short message at the bottom. Only the newest shows, it closes by itself,
+/// and on tablets it is no wider than the page content.
+void v2Snack(BuildContext context, String message, {SnackBarAction? action}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.clearSnackBars();
+  final wide = MediaQuery.sizeOf(context).width > 600;
+  messenger.showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    width: wide ? contentMaxWidth - 32 : null,
+    duration: const Duration(seconds: 4),
+    persist: false,
+    action: action,
+    content: Text(message),
+  ));
+}
+
+/// The text size at which every one of [labels] fits a [cell] wide column:
+/// a row of labels shrinks together (all the same size) on a narrow phone
+/// or with large system text, instead of each one shrinking on its own.
+double evenTextSize(BuildContext context, List<String> labels, double cell,
+    {double size = 12, FontWeight weight = FontWeight.w700, TextScaler? scaler}) {
+  final s = scaler ?? MediaQuery.textScalerOf(context);
+  var out = size;
+  for (final l in labels) {
+    final tp = TextPainter(
+      text: TextSpan(text: l, style: v2Text(size: size, weight: weight)),
+      textDirection: TextDirection.ltr,
+      textScaler: s,
+      maxLines: 1,
+    )..layout();
+    if (tp.width > cell && cell > 0) {
+      final fit = size * cell / tp.width;
+      if (fit < out) out = fit;
+    }
+  }
+  return out;
 }
 
 const _monthShort = [

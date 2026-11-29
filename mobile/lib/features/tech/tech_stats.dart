@@ -206,14 +206,18 @@ class _TechStatsTabState extends State<TechStatsTab> {
       label: 'Jobs fixed over the period: ${groups.map((g) => '${g.$1} ${g.$2}').join(', ')}',
       child: SizedBox(
         height: 140,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: LayoutBuilder(builder: (context, box) {
+          final cell = (box.maxWidth - 6 * (groups.length - 1)) / groups.length;
+          final countSize = evenTextSize(context, [for (final g in groups) '${g.$2}'], cell, size: 11, weight: FontWeight.w400);
+          final dateSize = evenTextSize(context, [for (final g in groups) g.$1], cell, size: 11, weight: FontWeight.w400);
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < groups.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               // the bar takes whatever height is left after the two labels,
               // so the column never overflows, whatever the text size
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _fit('${groups[i].$2}'),
+                _label('${groups[i].$2}', countSize),
                 const SizedBox(height: 6),
                 Expanded(
                   child: Align(
@@ -228,19 +232,22 @@ class _TechStatsTabState extends State<TechStatsTab> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                _fit(groups[i].$1),
+                _label(groups[i].$1, dateSize),
               ]),
             ),
           ],
-        ]),
+        ]);
+        }),
       ),
     );
   }
 
-  // a chart label that shrinks to fit its column instead of colliding with
-  // the next one ("Nov 14" next to "Nov 18" on a narrow phone)
-  Widget _fit(String text) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(text, maxLines: 1, style: v2Text(size: 11, color: context.v.tx3)),
-      );
+  // a chart label at the row's shared size (see evenTextSize): "Nov 14" and
+  // "Nov 18" shrink together on a narrow phone instead of each on its own
+  Widget _label(String text, double size) => Text(text,
+      maxLines: 1,
+      softWrap: false,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.clip,
+      style: v2Text(size: size, color: context.v.tx3));
 }

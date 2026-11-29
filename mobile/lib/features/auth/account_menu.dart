@@ -3,6 +3,7 @@ import '../../core/theme.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import 'auth_provider.dart';
+import '../tech/v2.dart' show v2Snack;
 import '../survey/skills_survey_screen.dart';
 import '../analytics/my_performance_screen.dart';
 
@@ -66,8 +67,7 @@ class AccountMenuButton extends StatelessWidget {
               await context.read<AuthProvider>().logoutEverywhere();
             } catch (e) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(errorMessage(e))));
+                v2Snack(context, errorMessage(e));
               }
             }
           case _Action.logout:
@@ -192,9 +192,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
           .replaceToken(res.data['accessToken'] as String);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Password changed. Other devices have been signed out.')));
+      v2Snack(context, 'Password changed. Other devices have been signed out.');
     } catch (e) {
       if (mounted) {
         setState(() {
