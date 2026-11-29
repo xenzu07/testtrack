@@ -80,12 +80,6 @@ export default function RoutingQueuePage() {
       </div>
 
       {error && <ErrorBox message={error} onRetry={() => void load()} />}
-      {queue && queue.linkedDuplicatesWaiting > 0 && (
-        <p className="muted">
-          {queue.linkedDuplicatesWaiting === 1 ? '1 report linked as a duplicate is' : `${queue.linkedDuplicatesWaiting} reports linked as duplicates are`} not listed: they are
-          handled with their original report.
-        </p>
-      )}
 
       {all.length > 0 && (
         <div className="filters">
@@ -148,9 +142,6 @@ export default function RoutingQueuePage() {
         {items.map((r) => {
           const reasons = [
             ...(r.needsReview ? r.reviewFlags.map((f) => REVIEW_FLAG_LABEL[f] ?? f) : []),
-            ...(r.openDuplicateFlags > 0 && !r.reviewFlags.includes('possible_duplicate')
-              ? [REVIEW_FLAG_LABEL.possible_duplicate]
-              : []),
           ];
           const why = impactTags(r);
           const tech = r.recommendedTechnician;
@@ -226,17 +217,9 @@ export default function RoutingQueuePage() {
                     )}
                   </span>
                 </div>
-                {(r.needsReview || r.openDuplicateFlags > 0 || r._count.duplicates > 0) && (
+                {r.needsReview && (
                   <div className="q-flags">
-                    {r.needsReview && <Flag kind="warn">Needs review</Flag>}
-                    {r.openDuplicateFlags > 0 && (
-                      <Flag kind="danger">May be the same problem as another report</Flag>
-                    )}
-                    {r._count.duplicates > 0 && (
-                      <Flag kind="info">
-                        {r._count.duplicates} linked {r._count.duplicates === 1 ? 'report' : 'reports'}
-                      </Flag>
-                    )}
+                    <Flag kind="warn">Needs review</Flag>
                   </div>
                 )}
               </div>

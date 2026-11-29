@@ -77,13 +77,6 @@ export default function OverviewPage() {
         tone: 'warn',
       },
       {
-        label: 'Possible duplicates',
-        hint: 'Same problem reported again?',
-        count: count(reports, (r) => isTriageReport(r) && (r._count?.duplicateFlags ?? 0) > 0),
-        to: '/reports?flag=duplicate',
-        tone: 'danger',
-      },
-      {
         label: 'New forms',
         hint: 'Signed Job Order Forms to process',
         count: count(reports, (r) => r.jobOrderForm?.status === 'SUBMITTED'),

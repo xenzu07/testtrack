@@ -27,7 +27,7 @@ import { useRealtime } from '../socket';
 import { useNavSection } from '../navSection';
 
 type Sort = 'priority' | 'newest' | 'oldest' | 'activity';
-type TriageFlag = '' | 'review' | 'duplicate';
+type TriageFlag = '' | 'review';
 
 export default function ReportsPage() {
   const navigate = useNavigate();
@@ -94,7 +94,6 @@ export default function ReportsPage() {
         (!priority || r.priority === priority) &&
         (!categoryId || r.category.id === categoryId) &&
         (triage !== 'review' || r.needsReview) &&
-        (triage !== 'duplicate' || (r._count?.duplicateFlags ?? 0) > 0) &&
         (!q ||
           [
             r.description,
@@ -121,13 +120,7 @@ export default function ReportsPage() {
   // this page is no longer in the menu: it is reached from the Overview tiles,
   // so it is named after the tile that opened it
   const title =
-    triage === 'review'
-      ? 'Needs review'
-      : triage === 'duplicate'
-        ? 'Possible duplicates'
-        : status
-          ? statusLabel(status)
-          : 'Reports';
+    triage === 'review' ? 'Needs review' : status ? statusLabel(status) : 'Reports';
 
   return (
     <div>
@@ -158,11 +151,6 @@ export default function ReportsPage() {
         onChange={(v) => setParam('flag', v)}
         items={[
           { value: 'review', label: 'Priority needs review', count: reports.filter((r) => r.needsReview).length },
-          {
-            value: 'duplicate',
-            label: 'Possible duplicates',
-            count: reports.filter((r) => (r._count?.duplicateFlags ?? 0) > 0).length,
-          },
         ]}
       />
 
@@ -249,8 +237,6 @@ export default function ReportsPage() {
                       {r.category.name}
                     </Link>
                     {r.needsReview && <> <Flag kind="warn">Review priority</Flag></>}
-                    {(r._count?.duplicateFlags ?? 0) > 0 && <> <Flag kind="danger">Duplicate?</Flag></>}
-                    {r.duplicateOfId && <> <Flag kind="info">Linked</Flag></>}
                     <div className="cell-sub">{locationText(r.location)}</div>
                   </td>
                   <td data-label="Status">

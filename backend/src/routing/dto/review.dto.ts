@@ -24,15 +24,3 @@ export class ReviewPriorityDto {
   @MaxLength(500)
   reason?: string;
 }
-
-export class DecideDuplicateDto {
-  @IsIn(['confirm', 'dismiss'])
-  decision: 'confirm' | 'dismiss';
-
-  // confirm only, when both reports already have a job order: which one
-  // continues the work (the other is cancelled as merged). Optional: by
-  // default the job that is further along is kept.
-  @IsOptional()
-  @IsUUID()
-  keepJobOrderId?: string;
-}

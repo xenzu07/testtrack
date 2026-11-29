@@ -3,10 +3,7 @@
 // are only hidden: they keep counting in analytics and can be opened and
 // restored at any time.
 //
-// What can be archived: a CLOSED report (verified, or closed as a linked
-// duplicate). A linked duplicate goes with its main report, so its reporter
-// keeps seeing it while the repair is still going; archiving or restoring a
-// main report does the same to its linked copies.
+// What can be archived: a CLOSED (verified) report.
 //
 // Automatically: closed reports are archived ARCHIVE_AFTER_DAYS days after
 // closing (default 7; 0 turns it off). Restoring one restarts that count.
@@ -84,7 +81,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   async info() {
     const [closedWaiting, archived, formsWaiting, formsArchived] = await Promise.all([
       this.prisma.report.count({
-        where: { status: Status.CLOSED, archivedAt: null, duplicateOfId: null },
+        where: { status: Status.CLOSED, archivedAt: null },
       }),
       this.prisma.report.count({ where: { archivedAt: { not: null } } }),
       this.prisma.jobOrderForm.count({
@@ -178,51 +175,37 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- reports
 
-  /** Archive one closed report (and its linked duplicates). */
+  /** Archive one closed report. */
   async archive(id: string, userId: string) {
     const r = await this.prisma.report.findUnique({
       where: { id },
-      select: {
-        id: true,
-        status: true,
-        archivedAt: true,
-        duplicateOf: { select: { status: true } },
-      },
+      select: { id: true, status: true, archivedAt: true },
     });
     if (!r) throw new NotFoundException('Report not found');
     if (r.status !== Status.CLOSED) {
       throw new BadRequestException('Only closed reports can be archived');
     }
-    if (r.duplicateOf && r.duplicateOf.status !== Status.CLOSED) {
-      throw new BadRequestException(
-        'This report follows an earlier report that is still open; it is archived with that one',
-      );
-    }
     const now = new Date();
     await this.prisma.report.updateMany({
-      where: { OR: [{ id }, { duplicateOfId: id }], archivedAt: null },
+      where: { id, archivedAt: null },
       data: { archivedAt: now, archivedById: userId },
     });
-    const group = await this.prisma.report.findMany({
-      where: { OR: [{ id }, { duplicateOfId: id }] },
-      select: { id: true },
-    });
-    await this.archiveFormsOf(group.map((g) => g.id), now, userId);
+    await this.archiveFormsOf([id], now, userId);
     return this.state(id);
   }
 
-  /** Bring a report (and its linked duplicates) back to the lists. */
+  /** Bring a report back to the lists. */
   async restore(id: string) {
     const r = await this.prisma.report.findUnique({ where: { id }, select: { id: true } });
     if (!r) throw new NotFoundException('Report not found');
     const now = new Date();
     await this.prisma.report.updateMany({
-      where: { OR: [{ id }, { duplicateOfId: id }], archivedAt: { not: null } },
+      where: { id, archivedAt: { not: null } },
       data: { archivedAt: null, archivedById: null, unarchivedAt: now },
     });
     // their forms come back too (and wait their own days again)
     await this.prisma.jobOrderForm.updateMany({
-      where: { report: { OR: [{ id }, { duplicateOfId: id }] }, archivedAt: { not: null } },
+      where: { reportId: id, archivedAt: { not: null } },
       data: { archivedAt: null, archivedById: null, unarchivedAt: now },
     });
     return this.state(id);
@@ -230,22 +213,22 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
 
   /** Archive every closed report now (the "Archive all closed" button). */
   async archiveAllClosed(userId: string) {
-    const mains = await this.prisma.report.findMany({
-      where: { status: Status.CLOSED, archivedAt: null, duplicateOfId: null },
+    const closed = await this.prisma.report.findMany({
+      where: { status: Status.CLOSED, archivedAt: null },
       select: { id: true },
     });
-    const ids = mains.map((m) => m.id);
+    const ids = closed.map((m) => m.id);
     if (ids.length === 0) return { archived: 0 };
     const now = new Date();
     const res = await this.prisma.report.updateMany({
       where: {
         archivedAt: null,
-        OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }],
+        id: { in: ids },
       },
       data: { archivedAt: now, archivedById: userId },
     });
     await this.prisma.jobOrderForm.updateMany({
-      where: { archivedAt: null, report: { OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }] } },
+      where: { archivedAt: null, reportId: { in: ids } },
       data: { archivedAt: now, archivedById: userId },
     });
     return { archived: res.count };
@@ -253,7 +236,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Automatic archive: closed reports whose last close is older than the
-   * limit (and not restored within it), with their linked duplicates.
+   * limit (and not restored within it).
    */
   async sweep(now = new Date()) {
     const days = archiveAfterDays();
@@ -261,7 +244,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - days * DAY_MS);
     const due = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT r.id FROM "Report" r
-      WHERE r.status = 'CLOSED' AND r."archivedAt" IS NULL AND r."duplicateOfId" IS NULL
+      WHERE r.status = 'CLOSED' AND r."archivedAt" IS NULL
         AND (r."unarchivedAt" IS NULL OR r."unarchivedAt" < ${cutoff})
         AND (SELECT max(l."createdAt") FROM "StatusLog" l
               WHERE l."reportId" = r.id AND l."newStatus" = 'CLOSED') < ${cutoff}`;
@@ -270,12 +253,12 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
     const res = await this.prisma.report.updateMany({
       where: {
         archivedAt: null,
-        OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }],
+        id: { in: ids },
       },
       data: { archivedAt: now, archivedById: null },
     });
     await this.prisma.jobOrderForm.updateMany({
-      where: { archivedAt: null, report: { OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }] } },
+      where: { archivedAt: null, reportId: { in: ids } },
       data: { archivedAt: now, archivedById: null },
     });
     if (res.count) this.log.log(`Archived ${res.count} closed report(s) automatically`);

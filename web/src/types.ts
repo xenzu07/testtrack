@@ -48,7 +48,6 @@ export interface JobOrderFormView {
   report: {
     id: string;
     status: Status;
-    duplicateOfId: string | null;
     jobOrder: { id: string; jobOrderNo: string; status: Status } | null;
   } | null;
 }
@@ -165,8 +164,6 @@ export interface JobOrderBasic {
   technicianId: string | null;
   // the current technician's answer; DECLINED = waiting for reassignment
   assignmentStatus: AssignmentStatus | null;
-  // set when cancelled because its report was confirmed as the same problem
-  mergedIntoId?: string | null;
   cancelReason?: string | null;
   materialsNote: string | null;
   targetDate: string | null;
@@ -206,7 +203,6 @@ export interface Report {
   priorityLocked: boolean;
   reviewFlags: ReviewFlagCode[];
   needsReview: boolean;
-  duplicateOfId: string | null;
   // archive: set when the finished report left the everyday lists
   archivedAt?: string | null;
   unarchivedAt?: string | null;
@@ -220,22 +216,6 @@ export interface Report {
     submittedAt: string;
     decisionNote: string | null;
   } | null;
-  // the report this one is linked to, and the job order handling both
-  duplicateOf?: {
-    id: string;
-    status: Status;
-    createdAt?: string;
-    category?: { name: string };
-    location?: { building: string; floor: string; room: string };
-    reporter?: { fullName: string };
-    jobOrder: {
-      id: string;
-      jobOrderNo: string;
-      status: Status;
-      technician: { id: string; fullName: string } | null;
-    } | null;
-  } | null;
-  _count?: { duplicateFlags: number };
 }
 
 export interface PriorityFactor {
@@ -284,21 +264,6 @@ export interface ReportSummary {
   } | null;
 }
 
-export interface DuplicateFlagView {
-  id: string;
-  score: number;
-  status: 'OPEN' | 'CONFIRMED' | 'DISMISSED';
-  reasons: { reasons: string[]; likely: boolean };
-  reviewedBy: { id: string; fullName: string } | null;
-}
-
-export interface DuplicatesView {
-  duplicateOfId: string | null;
-  possibleOriginals: (DuplicateFlagView & { candidate: ReportSummary })[];
-  possibleCopies: (DuplicateFlagView & { report: ReportSummary })[];
-  linkedCopies: ReportSummary[];
-}
-
 export interface RankedTechnician {
   id: string;
   fullName: string;
@@ -331,14 +296,11 @@ export interface RoutingQueueItem {
   location: Location;
   proposedTradeUnit: TradeUnit;
   reporter: Reporter;
-  _count: { duplicateFlags: number; duplicates: number };
-  openDuplicateFlags: number;
   recommendedTechnician: RankedTechnician | null;
   canAutoConfirm: boolean;
 }
 
 export interface RoutingQueue {
-  linkedDuplicatesWaiting: number;
   items: RoutingQueueItem[];
 }
 
@@ -361,7 +323,6 @@ export interface JobOrder extends JobOrderBasic {
   delays: MaterialDelay[];
   // coordinators/admins only, newest first
   assignments?: JobAssignment[];
-  mergedInto?: { id: string; jobOrderNo: string; reportId: string } | null;
   report: {
     id: string;
     description: string;
@@ -414,7 +375,6 @@ export interface AnalyticsOverview {
   range: { from: string; to: string; granularity: Granularity; days: number };
   totals: {
     submitted: number;
-    uniqueProblems: number;
     pending: number;
     ongoing: number;
     completed: number;
@@ -461,7 +421,6 @@ export interface AnalyticsReportRow {
   reporterType: string | null;
   status: Status;
   priority: PriorityLevel | null;
-  linkedDuplicate: boolean;
   formNo: string | null;
   jobOrderNo: string | null;
   tradeUnit: string | null;

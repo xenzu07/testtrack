@@ -10,7 +10,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { archivedWhere } from '../archive/archive.service';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { TechniciansService, jobLimitError } from '../technicians/technicians.service';
-import { syncLinkedCopies } from '../duplicates/report-links';
 import { CreateJobOrderDto } from './dto/create-job-order.dto';
 import { UpdateJobStatusDto } from './dto/update-job-status.dto';
 import { AssignTechnicianDto } from './dto/assign-technician.dto';
@@ -25,7 +24,6 @@ import { MAX_ACTIVE_JOBS } from '../routing/assignment-recommender';
 
 export const jobInclude = {
   tradeUnit: true,
-  mergedInto: { select: { id: true, jobOrderNo: true, reportId: true } },
   technician: { select: { id: true, fullName: true } },
   verifiedBy: { select: { id: true, fullName: true } },
   delays: {
@@ -112,13 +110,6 @@ export class JobOrdersService {
     if (report.jobOrder) {
       throw new ConflictException('A job order already exists for this report');
     }
-    // one problem = one job order: a linked duplicate is handled under the
-    // job order of the report it is linked to
-    if (report.duplicateOfId) {
-      throw new BadRequestException(
-        'This report is linked to another report of the same problem and is handled under its job order. Unlink it first if it really needs separate work.',
-      );
-    }
     if (
       report.status !== Status.SUBMITTED &&
       report.status !== Status.UNDER_REVIEW
@@ -148,7 +139,6 @@ export class JobOrdersService {
       ? await this.assertTechnician(dto.technicianId, unit.id)
       : null;
 
-    let linkedReporters: string[] = [];
     // retry if two coordinators generate a number at the same moment
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -196,13 +186,6 @@ export class JobOrdersService {
             where: { id: report.id },
             data: { status: Status.ASSIGNED, proposedTradeUnitId: unit.id },
           });
-          linkedReporters = await syncLinkedCopies(
-            tx,
-            report.id,
-            Status.ASSIGNED,
-            userId,
-            `job order ${jobOrderNo} created`,
-          );
 
           // explicit timestamps keep the two entries in the right order
           let clock = Date.now();
@@ -260,7 +243,7 @@ export class JobOrdersService {
                 ? { kind: 'assignment.offered' as const, technicianId: tech.id }
                 : {}),
             },
-            [report.reporterId, tech?.id, ...linkedReporters],
+            [report.reporterId, tech?.id],
           );
           this.notifications.emit({
             type: 'job.created',
@@ -606,7 +589,6 @@ export class JobOrdersService {
 
     const photoUrl = await this.uploadWorkPhoto(job.reportId, file);
 
-    let linkedReporters: string[] = [];
     let updated;
     try {
       updated = await this.prisma.$transaction(async (tx) => {
@@ -618,13 +600,6 @@ export class JobOrdersService {
           where: { id: job.reportId },
           data: { status: dto.status },
         });
-        linkedReporters = await syncLinkedCopies(
-          tx,
-          job.reportId,
-          dto.status,
-          userId,
-          job.jobOrderNo,
-        );
         await tx.statusLog.create({
           data: {
             reportId: job.reportId,
@@ -651,7 +626,7 @@ export class JobOrdersService {
           dto.status === Status.IN_PROGRESS ? 'in progress' : 'completed'
         }`,
       },
-      [job.report.reporterId, job.technicianId, ...linkedReporters],
+      [job.report.reporterId, job.technicianId],
     );
     this.notifications.emit({
       type: 'job.status',
@@ -679,7 +654,6 @@ export class JobOrdersService {
     const next = approved ? Status.CLOSED : Status.IN_PROGRESS;
     const note = dto.remarks?.trim() || null;
 
-    let linkedReporters: string[] = [];
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.jobOrder.update({
         where: { id },
@@ -693,13 +667,6 @@ export class JobOrdersService {
         where: { id: job.reportId },
         data: { status: next },
       });
-      linkedReporters = await syncLinkedCopies(
-        tx,
-        job.reportId,
-        next,
-        userId,
-        job.jobOrderNo,
-      );
       await tx.statusLog.create({
         data: {
           reportId: job.reportId,
@@ -725,7 +692,7 @@ export class JobOrdersService {
           ? `${job.jobOrderNo} was verified and closed`
           : `${job.jobOrderNo} was sent back for rework`,
       },
-      [job.report.reporterId, job.technicianId, ...linkedReporters],
+      [job.report.reporterId, job.technicianId],
     );
     this.notifications.emit({
       type: 'job.verified',
@@ -858,7 +825,6 @@ export class JobOrdersService {
         : 'No revised target date yet',
     );
 
-    let linkedReporters: string[] = [];
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.materialDelay.create({
         data: {
@@ -882,13 +848,6 @@ export class JobOrdersService {
         where: { id: job.reportId },
         data: { status: Status.DELAYED },
       });
-      linkedReporters = await syncLinkedCopies(
-        tx,
-        job.reportId,
-        Status.DELAYED,
-        user.userId,
-        job.jobOrderNo,
-      );
       await tx.statusLog.create({
         data: {
           reportId: job.reportId,
@@ -908,7 +867,7 @@ export class JobOrdersService {
         status: Status.DELAYED,
         message: `${job.jobOrderNo}: material delay recorded`,
       },
-      [job.report.reporterId, job.technicianId, ...linkedReporters],
+      [job.report.reporterId, job.technicianId],
     );
     this.notifications.emit({
       type: 'job.status',
@@ -953,7 +912,6 @@ export class JobOrdersService {
     const resumeTo = delay.previousStatus;
     const note = dto.remarks?.trim();
 
-    let linkedReporters: string[] = [];
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.materialDelay.update({
         where: { id: delay.id },
@@ -964,13 +922,6 @@ export class JobOrdersService {
         where: { id: job.reportId },
         data: { status: resumeTo },
       });
-      linkedReporters = await syncLinkedCopies(
-        tx,
-        job.reportId,
-        resumeTo,
-        user.userId,
-        job.jobOrderNo,
-      );
       await tx.statusLog.create({
         data: {
           reportId: job.reportId,
@@ -992,7 +943,7 @@ export class JobOrdersService {
         status: resumeTo,
         message: `${job.jobOrderNo}: delay resolved`,
       },
-      [job.report.reporterId, job.technicianId, ...linkedReporters],
+      [job.report.reporterId, job.technicianId],
     );
     this.notifications.emit({
       type: 'job.status',

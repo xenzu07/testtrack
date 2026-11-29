@@ -236,7 +236,6 @@ export default function AnalyticsPage() {
         widths: [34, 14, 18, 60],
         rows: [
           ['Reports submitted', tt.submitted, d.previous.submitted, 'Reports created in the period'],
-          ['Unique problems', tt.uniqueProblems, null, 'Submitted reports not linked as a duplicate'],
           ['Pending', tt.pending, d.previous.pending, 'Submitted or under review, no job order yet'],
           ['Ongoing', tt.ongoing, d.previous.ongoing, 'Assigned, in progress or delayed'],
           ['Completed', tt.completed, d.previous.completed, 'Completed or verified and closed'],
@@ -455,7 +454,6 @@ export default function AnalyticsPage() {
             <div className="kpi kpi-hero">
               <span className="kpi-label">Reports submitted</span>
               <strong className="kpi-value">{t.submitted}</strong>
-              <span className="kpi-sub">{t.uniqueProblems} unique problems (linked duplicates counted once)</span>
               <Delta cur={t.submitted} prev={data.previous.submitted} from={data.previous.from} to={data.previous.to} />
             </div>
             <div className="kpi">
@@ -716,7 +714,6 @@ const REPORT_HEADERS = [
   'Reporter type',
   'Status',
   'Priority',
-  'Linked duplicate',
   'Job Order Form',
   'Job order',
   'Trade unit',
@@ -738,9 +735,8 @@ function reportRow(r: AnalyticsReportRow): Cell[] {
     r.room,
     r.reporter,
     r.reporterType ? userTypeLabel(r.reporterType) : null,
-    r.linkedDuplicate ? 'Closed (linked duplicate)' : statusLabel(r.status),
+    statusLabel(r.status),
     r.priority,
-    r.linkedDuplicate,
     r.formNo,
     r.jobOrderNo,
     r.tradeUnit,

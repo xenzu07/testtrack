@@ -25,7 +25,7 @@ const FLAG_TEST: Record<Exclude<QuickFlag, ''>, (j: JobOrder) => boolean> = {
   declined: isDeclined,
   pending: isAwaitingReply,
 };
-// cancelled duplicates are not listed (the server leaves them out): the work
+// cancelled job orders are not listed (the server leaves them out): the work
 // continues under the kept job order
 const JOB_STATUSES: Status[] = STATUSES.filter((s) => s !== 'SUBMITTED' && s !== 'UNDER_REVIEW');
 

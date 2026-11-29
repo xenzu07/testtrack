@@ -148,13 +148,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     final loc = r['location'];
     final photos = r['photos'] as List;
     final logs = r['logs'] as List;
-    // a report linked to another report of the same problem is handled under
-    // that report's job order
-    final linked = r['duplicateOf'];
     final ownJob = r['jobOrder'];
-    final job = linked != null && linked['jobOrder'] != null
-        ? linked['jobOrder']
-        : (ownJob != null && ownJob['status'] == 'CANCELLED' ? null : ownJob);
+    // a cancelled job order (merged earlier) is not shown
+    final job = (ownJob != null && ownJob['status'] == 'CANCELLED' ? null : ownJob);
 
     final c = context.c;
     return ListView(
@@ -208,7 +204,6 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
             InfoRow('Priority', urgencyLabel(r['urgency'])),
             InfoRow('Trade unit', r['proposedTradeUnit']['name']),
             InfoRow('Submitted', formatDate(r['createdAt'])),
-            if (linked != null) InfoRow('Handled with', 'Another report of the same problem'),
             if (job != null) ...[
               InfoRow('Job order', job['jobOrderNo']),
               InfoRow('Technician', job['technician']?['fullName'] ?? 'Not yet assigned'),

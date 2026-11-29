@@ -675,10 +675,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
           Note.text('You finished this job. The GSO checks your photo before closing the report.', icon: V2Icons.info),
         if (status == 'CLOSED') Note.text('The GSO verified the work and closed this job.', icon: V2Icons.check),
         if (status == 'CANCELLED')
-          Note.text(
-              'This was the same problem as another report, so the work continues under '
-              '${j['mergedInto']?['jobOrderNo'] ?? 'another job order'}. No work needed here.',
-              icon: V2Icons.info),
+          Note.text('This job order was cancelled. No work needed here.', icon: V2Icons.info),
       ],
     );
   }

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DuplicateStatus, Prisma, Priority, Status } from '@prisma/client';
+import { Prisma, Priority, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PRIORITY_LABEL, ReviewFlag, URGENCY_FOR_LEVEL, scorePriority } from './priority-scoring';
 
@@ -30,14 +30,7 @@ export class PriorityService {
         priorityLocked: true,
         reviewFlags: true,
         needsReview: true,
-        duplicateOfId: true,
         category: { select: { severity: true } },
-        _count: {
-          select: {
-            duplicates: true,
-            duplicateFlags: { where: { status: DuplicateStatus.OPEN } },
-          },
-        },
       },
     });
     if (!report) throw new NotFoundException('Report not found');
@@ -47,10 +40,9 @@ export class PriorityService {
       affectedPeople: report.affectedPeople,
       safetyHazard: report.safetyHazard,
       blocksUse: report.blocksUse,
-      corroboratingReports: report._count.duplicates,
+      corroboratingReports: 0,
     });
     const flags: ReviewFlag[] = [...result.flags];
-    if (report._count.duplicateFlags > 0) flags.push('possible_duplicate');
 
     // Review is only asked for while the report still waits for a job order:
     // that is when the routing decision depends on it. Flags are still stored
@@ -59,9 +51,7 @@ export class PriorityService {
     const awaitingRouting =
       (report.status === Status.SUBMITTED ||
         report.status === Status.UNDER_REVIEW) &&
-      !report.jobOrder &&
-      // a linked report's priority is not reviewed (see ensureChangeable)
-      !report.duplicateOfId;
+      !report.jobOrder;
     const previous = new Set(report.reviewFlags);
     const hasNewFlag = flags.some((f) => !previous.has(f));
     const needsReview =
@@ -193,22 +183,13 @@ export class PriorityService {
         priority: true,
         autoPriority: true,
         priorityLocked: true,
-        duplicateOfId: true,
       },
     });
     if (!r) throw new NotFoundException('Report not found');
     return r;
   }
 
-  // a report linked to an earlier report of the same problem is handled
-  // under that report: only the original's priority can be changed
-  private async ensureChangeable(reportId: string) {
-    const r = await this.ensure(reportId);
-    if (r.duplicateOfId) {
-      throw new BadRequestException(
-        'This report is linked to an earlier report of the same problem. Change the priority on that report instead.',
-      );
-    }
-    return r;
+  private ensureChangeable(reportId: string) {
+    return this.ensure(reportId);
   }
 }

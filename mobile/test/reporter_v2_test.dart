@@ -19,24 +19,17 @@ void main() {
     test('a closed report without a rating asks to be rated', () {
       expect(needsRating({'status': 'CLOSED', 'feedback': null}), isTrue);
       expect(needsRating({'status': 'CLOSED', 'feedback': {'rating': 5}}), isFalse);
-      // closed because it was linked to an earlier report: nothing to rate
-      expect(needsRating({'status': 'CLOSED', 'feedback': null, 'duplicateOfId': 'r0'}), isFalse);
     });
 
     test('a returned or missing Job Order Form needs the reporter', () {
       expect(needsYou({'status': 'UNDER_REVIEW', 'jobOrderForm': {'status': 'RETURNED'}}), isTrue);
-      expect(needsYou({'status': 'SUBMITTED', 'jobOrderForm': null, 'duplicateOfId': null}), isTrue);
+      expect(needsYou({'status': 'SUBMITTED', 'jobOrderForm': null}), isTrue);
       expect(needsYou({'status': 'ASSIGNED', 'jobOrderForm': {'status': 'APPROVED'}}), isFalse);
-      // a linked report is handled with its main report: no form of its own
-      expect(needsYou({'status': 'ASSIGNED', 'jobOrderForm': null, 'duplicateOfId': 'x'}), isFalse);
     });
 
     test('only finished reports can go to the reporter archive', () {
-      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': null}), isTrue);
-      expect(reportFinished({'status': 'IN_PROGRESS', 'duplicateOfId': null}), isFalse);
-      // a linked duplicate is finished once its main report closed
-      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': 'm', 'duplicateOf': {'status': 'IN_PROGRESS'}}), isFalse);
-      expect(reportFinished({'status': 'CLOSED', 'duplicateOfId': 'm', 'duplicateOf': {'status': 'CLOSED'}}), isTrue);
+      expect(reportFinished({'status': 'CLOSED'}), isTrue);
+      expect(reportFinished({'status': 'IN_PROGRESS'}), isFalse);
     });
 
     test('an archived report just says Archived', () {
@@ -61,12 +54,9 @@ void main() {
       expect(priorityOf({}), isNull);
     });
 
-    test('a linked report shows the main report\'s job', () {
-      final r = {
-        'jobOrder': {'status': 'CANCELLED', 'technician': {'fullName': 'Old'}},
-        'duplicateOf': {'jobOrder': {'technician': {'fullName': 'Ramon Cruz'}}},
-      };
-      expect(techName(r), 'Ramon Cruz');
+    test('a cancelled job order names no technician', () {
+      expect(techName({'jobOrder': {'status': 'CANCELLED', 'technician': {'fullName': 'Old'}}}), isNull);
+      expect(techName({'jobOrder': {'status': 'ASSIGNED', 'technician': {'fullName': 'Ramon Cruz'}}}), 'Ramon Cruz');
     });
   });
 

@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AssignmentStatus,
-  DuplicateStatus,
   Priority,
   Status,
 } from '@prisma/client';
@@ -63,13 +62,11 @@ export class RoutingService {
   }
 
   // Reports waiting for a job order, most important first: effective
-  // priority, then score, then oldest. Confirmed duplicates are left out
-  // (their original is handled instead) and counted separately.
+  // priority, then score, then oldest.
   async queue() {
     const waiting = { in: [Status.SUBMITTED, Status.UNDER_REVIEW] };
-    const [reports, linkedCount] = await Promise.all([
-      this.prisma.report.findMany({
-        where: { status: waiting, jobOrder: null, duplicateOfId: null },
+    const reports = await this.prisma.report.findMany({
+        where: { status: waiting, jobOrder: null },
         select: {
           id: true,
           status: true,
@@ -89,22 +86,8 @@ export class RoutingService {
           location: true,
           proposedTradeUnit: { select: { id: true, name: true } },
           reporter: { select: { id: true, fullName: true, userType: true } },
-          _count: {
-            select: {
-              duplicateFlags: { where: { status: DuplicateStatus.OPEN } },
-              duplicates: true,
-            },
-          },
         },
-      }),
-      this.prisma.report.count({
-        where: {
-          status: waiting,
-          jobOrder: null,
-          duplicateOfId: { not: null },
-        },
-      }),
-    ]);
+      });
 
     reports.sort(
       (a, b) =>
@@ -124,20 +107,16 @@ export class RoutingService {
     }
 
     return {
-      linkedDuplicatesWaiting: linkedCount,
       items: reports.map((r) => {
         const ranked = rankTechnicians(
           byUnit.get(r.proposedTradeUnit.id) ?? [],
         );
         const top = recommended(ranked);
-        const openDuplicateFlags = r._count.duplicateFlags;
         return {
           ...r,
-          openDuplicateFlags,
           recommendedTechnician: top,
           // one-click confirmation is only offered when nothing needs a human look
-          canAutoConfirm:
-            !r.needsReview && openDuplicateFlags === 0 && top !== null,
+          canAutoConfirm: !r.needsReview && top !== null,
         };
       }),
     };

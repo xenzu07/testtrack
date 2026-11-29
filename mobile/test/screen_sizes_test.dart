@@ -450,6 +450,25 @@ void main() {
       });
     });
 
+    testWidgets('New report: a problem already reported in that room is stopped at once', (t) async {
+      const msg = 'A similar report is already being processed. Please report a different issue or try submitting again later.';
+      fakeServer.respond = (o) => o.path == '/reports/similar' ? {'exists': true, 'message': msg} : null;
+      await checkScreen(t, 'New report similar', () => const RepNewReportScreen(), role: 'REPORTER', act: (t) async {
+        await _settle(t);
+        await _tap(t, find.text('New Building'));
+        await t.pump(const Duration(milliseconds: 400));
+        await _settle(t);
+        await _tap(t, find.text('Electrical'));
+        await _settle(t);
+        expect(find.text(msg), findsWidgets);
+        // Next does not move on while it stands
+        await _scrollAll(t);
+        await _tap(t, find.text('Next'));
+        await _settle(t);
+        expect(find.text('How serious is it?'), findsNothing);
+      });
+    });
+
     testWidgets('My Reports: Archive all in the Done section sends those reports', (t) async {
       final sent = <String>[];
       fakeServer.respond = (o) {
@@ -510,40 +529,6 @@ void main() {
 
     testWidgets('Report detail, being fixed', (t) async {
       await checkScreen(t, 'Report detail', () => const RepReportDetailScreen(reportId: 'r1'), role: 'REPORTER');
-    });
-
-    testWidgets('Report detail, linked to an earlier report', (t) async {
-      fakeServer.respond = (o) {
-        if (o.path != '/reports/r1') return null;
-        // the linked report is closed; the earlier one is being handled
-        final r = report(status: 'CLOSED', form: form(status: 'RECEIVED'));
-        return {
-          ...r,
-          'duplicateOfId': 'r0',
-          'duplicateOf': {
-            'id': 'r0',
-            'status': 'ASSIGNED',
-            'jobOrder': {'id': 'j0', 'jobOrderNo': 'JO-2026-0139', 'status': 'ASSIGNED', 'targetDate': null, 'technician': {'id': 't1', 'fullName': 'Ramon Cruz'}},
-          },
-          'logs': [
-            ...(r['logs'] as List),
-            log('UNDER_REVIEW', 'UNDER_REVIEW', const Duration(minutes: 30),
-                'Linked to an earlier report of the same problem, handled under job order JO-2026-0139'),
-          ],
-        };
-      };
-      await checkScreen(t, 'Linked report', () => const RepReportDetailScreen(reportId: 'r1'), role: 'REPORTER',
-          act: (t) async {
-        final p = t.state<ScrollableState>(find.byType(Scrollable).first).position;
-        p.jumpTo(0);
-        await _settle(t);
-        for (final text in ['Linked to an earlier report', 'PROGRESS OF THE REPAIR', 'Ramon is on it', 'Your report is closed as a duplicate']) {
-          await _reveal(t, find.text(text).first);
-        }
-        await _scrollAll(t);
-        expect(find.text('What you reported'), findsNothing);
-        expect(find.text('Fixed and verified. How did it go?'), findsNothing);
-      });
     });
 
     testWidgets('Report detail, rate the repair', (t) async {

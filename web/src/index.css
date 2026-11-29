@@ -495,11 +495,9 @@ select {
 .bar { display: inline-block; width: 56px; height: 4px; border-radius: 2px; background: var(--hover); margin-right: 8px; vertical-align: middle; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent); }
 
-/* assignments, duplicates, routing */
+/* assignments, routing */
 .assignment-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; }
 .decline-reason { font-size: 13px; font-style: italic; margin-top: 4px; }
-.dup-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 10px 0; align-items: flex-start; }
-.dup-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; max-width: 45%; }
 .keep-choice { flex-basis: 100%; margin-top: 8px; font-size: 13.5px; }
 .keep-option { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
 .keep-option input { width: auto; }
@@ -523,8 +521,6 @@ select {
 @media (max-width: 1000px) {
   .queue-item { grid-template-columns: 24px minmax(0, 1fr); }
   .queue-side { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 12px; }
-  .dup-row { flex-direction: column; }
-  .dup-side { align-items: flex-start; text-align: left; max-width: none; }
 }
 
 /* technician workload bar */
@@ -780,12 +776,6 @@ select {
 /* cards that need a decision: a quiet left marker, no full outline */
 .card-attention { border-color: var(--border); box-shadow: inset 3px 0 0 var(--amber); }
 
-/* duplicate suggestions: one stacked block per candidate, text wraps */
-.dup-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 0; }
-.dup-row .item-main { min-width: 0; }
-.dup-row .item-main .muted, .dup-row .item-main .small { white-space: normal; overflow-wrap: anywhere; }
-.dup-side { flex-direction: column; align-items: flex-start; text-align: left; max-width: none; gap: 6px; }
-.dup-side .btn-row { margin-top: 2px; }
 
 /* priority factors: point values never break across lines */
 .factors td.num { white-space: nowrap; }
@@ -812,7 +802,7 @@ select {
 }
 
 /* report detail on narrow screens: summary, then the action panel, then
-   priority / duplicates / history */
+   priority / history */
 @media (max-width: 1180px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .detail-main { display: contents; }
@@ -1274,17 +1264,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 .pri-edit-actions{display:flex;gap:10px}
 .pri-edit-actions .btn{height:40px}
 .btn.is-disabled{opacity:.45;pointer-events:none}
-.dup-card{margin-top:16px;padding:16px;border-radius:16px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px}
-.dup-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.dup-top .flag{flex:none}
-.dup-q{margin:12px 0 2px;font-weight:600;font-size:14px}
-.dup-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dup-actions .btn{justify-content:center;gap:8px;height:42px;padding:0 14px;white-space:nowrap;min-width:0}
-.dup-actions{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-.dup-result{margin-top:12px;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:12px;background:var(--surface);font-size:13.5px}
-.dup-result span{flex:1}
-.dup-result.ok{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
-.dup-result.ok span{color:var(--text)}
 .pending-note{margin:14px 0 0}
 .reassign .field{margin-bottom:10px}
 .delay-form{display:flex;flex-direction:column;gap:4px}
@@ -1313,7 +1292,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 @media (max-width: 700px) {
   .side-tabs .tabs { overflow-x: auto; }
   .seg-grid { grid-template-columns: repeat(2, 1fr); }
-  .dup-actions { grid-template-columns: 1fr; }
 }
 
 /* ---------- analytics: chart / table toggle ---------- */
@@ -1356,11 +1334,10 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 .ph-photo { display: grid; place-items: center; height: 220px; border-radius: 14px; color: var(--muted); font-size: 13px; background: var(--surface-2); }
 .stage .btn svg { width: 16px; height: 16px; }
 
-/* step 1 with a "Possible duplicates" tab, and a closed form badge */
+/* a closed form badge */
 .stage .stage-tab-bar { display: flex; width: 100%; margin: 6px 0 14px; box-shadow: none; background: var(--surface-2); border-radius: 14px; padding: 4px; }
 .stage .stage-tab-bar .tab { flex: 1; min-width: 0; justify-content: center; text-align: center; white-space: nowrap; padding: 9px 10px; font-size: 13.5px; gap: 8px; }
 .stage .stage-tab-bar .tab-active .tab-count-alert { background: #fff; color: var(--red); }
-.stage-dup-panel .dup-card:first-of-type { margin-top: 0; }
 .badge.f-CLOSED { background: var(--hover); color: var(--muted); --dot: var(--muted); }
 
 

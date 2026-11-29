@@ -15,10 +15,8 @@ String placeShort(Map? loc) =>
 String placeLong(Map? loc) =>
     [loc?['building'], loc?['floor'], loc?['room']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
 
-/// The job order working on a report (a linked report follows its main one).
+/// The job order working on a report.
 Map? activeJob(Map r) {
-  final linked = r['duplicateOf'];
-  if (linked is Map && linked['jobOrder'] != null) return linked['jobOrder'] as Map;
   final own = r['jobOrder'];
   if (own is Map && own['status'] != 'CANCELLED') return own;
   return null;
@@ -35,22 +33,17 @@ String? reachedAt(Map r, String status) {
   return null;
 }
 
-// a report linked to an earlier one is closed without a repair of its own: nothing to rate
-bool needsRating(Map r) => r['status'] == 'CLOSED' && r['feedback'] == null && r['duplicateOfId'] == null;
-/// Finished for the reporter: closed (a linked duplicate once its main report
-/// closed). Only these can go to their archive.
-bool reportFinished(Map r) =>
-    r['status'] == 'CLOSED' && (r['duplicateOfId'] == null || r['duplicateOf']?['status'] == 'CLOSED');
+bool needsRating(Map r) => r['status'] == 'CLOSED' && r['feedback'] == null;
+/// Finished for the reporter: closed. Only these can go to their archive.
+bool reportFinished(Map r) => r['status'] == 'CLOSED';
 bool formReturned(Map r) => r['jobOrderForm']?['status'] == 'RETURNED';
-bool formMissing(Map r) => r['jobOrderForm'] == null && r['status'] != 'CLOSED' && r['duplicateOfId'] == null;
+bool formMissing(Map r) => r['jobOrderForm'] == null && r['status'] != 'CLOSED';
 bool needsYou(Map r) => needsRating(r) || formReturned(r) || formMissing(r);
 
 /// The report's status as a dot and words, in the reporter's terms.
 StatusDot reportStatus(Map r, {bool withTarget = false}) {
   // finished and moved out of My Reports (the reporter's own archive)
   if (r['reporterArchivedAt'] != null) return const StatusDot('Archived', StKind.neutral);
-  // handled with an earlier report of the same problem
-  if (r['duplicateOfId'] != null) return const StatusDot('Linked', StKind.tech);
   final target = activeJob(r)?['targetDate'];
   final t = withTarget && target != null ? ' · Target ${shortDay(target)}' : '';
   switch (r['status']) {

@@ -647,8 +647,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ]);
       case 'CANCELLED':
         return Callout(
-          'This was the same problem as another report, so the job was merged into '
-          '${j['mergedInto']?['jobOrderNo'] ?? 'another job order'}.',
+          'This job order was cancelled.',
           title: 'No work needed',
         );
       case 'CLOSED':

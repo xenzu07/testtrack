@@ -59,6 +59,7 @@ export const PEOPLE_LABEL = [
 // Reasons the algorithm asks a coordinator to look before trusting it.
 export const REVIEW_FLAG_LABEL = {
   impact_missing: 'Impact questions were not answered (older app version)',
+  // older reports only (from the removed duplicate links); never set now
   possible_duplicate: 'May be the same problem as another report',
 } as const;
 export type ReviewFlag = keyof typeof REVIEW_FLAG_LABEL;

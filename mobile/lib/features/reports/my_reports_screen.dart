@@ -182,13 +182,9 @@ class _ReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = report;
     final loc = r['location'];
-    // a report linked to another report of the same problem is handled under
-    // that report's job order; its own cancelled duplicate job is not shown
-    final linked = r['duplicateOf'];
     final ownJob = r['jobOrder'];
-    final job = linked != null && linked['jobOrder'] != null
-        ? linked['jobOrder']
-        : (ownJob != null && ownJob['status'] == 'CANCELLED' ? null : ownJob);
+    // a cancelled job order (merged earlier) is not shown
+    final job = (ownJob != null && ownJob['status'] == 'CANCELLED' ? null : ownJob);
     final status = r['status'] as String;
     final step = progressIndex(status);
     final tech = job?['technician']?['fullName'] as String?;

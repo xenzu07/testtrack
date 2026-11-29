@@ -63,6 +63,11 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   final affectedKey = GlobalKey();
   final summaryKey = GlobalKey();
 
+  // one report per problem: set when this room already has an open report of
+  // the chosen kind (the server's message); Next waits until it is changed
+  String? similar;
+  int similarAsk = 0;
+
   @override
   void initState() {
     super.initState();
@@ -149,6 +154,31 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   void goTo(int s) {
     FocusScope.of(context).unfocus();
     setState(() => step = s);
+    // back on "What's wrong?" (maybe in another room): check the pick again
+    if (s == 1 && categoryId != null) checkSimilar();
+  }
+
+  /// Asks the server whether this room already has an open report of the
+  /// chosen kind; if so, says so at once (before the rest is filled in).
+  Future<bool> checkSimilar() async {
+    final ask = ++similarAsk;
+    if (locationId == null || categoryId == null) return false;
+    try {
+      final res = await ApiClient.instance.dio.get('/reports/similar',
+          queryParameters: {'locationId': locationId, 'categoryId': categoryId});
+      if (!mounted || ask != similarAsk) return false;
+      final found = res.data is Map && res.data['exists'] == true;
+      setState(() => similar = found ? '${res.data['message']}' : null);
+      if (found) {
+        FocusScope.of(context).unfocus();
+        v2Snack(context, similar!);
+        reveal(catKey);
+      }
+      return found;
+    } catch (_) {
+      // offline or an older server: the server still checks when sending
+      return false;
+    }
   }
 
   /// Opens the next list still to choose from: building, floor, room. With
@@ -212,7 +242,10 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       case 0:
         guideWhere();
       case 1:
-        if (categoryId == null) {
+        if (similar != null) {
+          v2Snack(context, similar!);
+          reveal(catKey);
+        } else if (categoryId == null) {
           reveal(catKey);
         } else if (!descOk) {
           focusDescription();
@@ -247,7 +280,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
 
   bool get stepOk => switch (step) {
         0 => locationId != null,
-        1 => categoryId != null && desc.text.trim().length >= 10 && photo != null,
+        1 => categoryId != null && similar == null && desc.text.trim().length >= 10 && photo != null,
         2 => hazard != null && usable != null && affected != null,
         _ => true,
       };
@@ -314,6 +347,12 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       if (!mounted) return;
       setState(() => sending = false);
       v2Snack(context, errorMessage(e));
+      // refused as a repeat (sent by someone else meanwhile): back to the
+      // problem, with the message there
+      if (e is DioException && e.response?.statusCode == 409) {
+        setState(() => similar = errorMessage(e));
+        goTo(1);
+      }
       return;
     }
     String? formNo;
@@ -497,6 +536,13 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     return MBody(bottom: 24, buildAll: true, children: [
       KeyedSubtree(key: catKey, child: const H1("What's wrong?", size: 22)),
       if (tried.contains(1) && categoryId == null) problem('Tap the kind of problem below.'),
+      // this room already has an open report of this kind
+      if (similar != null)
+        Note(
+          warn: true,
+          icon: V2Icons.alert,
+          child: Text(similar!, style: v2Text(size: 13.5, weight: FontWeight.w600, color: context.v.tx)),
+        ),
       // grouped as the server sends them ("Other" last), so similar problems sit together
       for (final g in _groups().entries)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -570,9 +616,14 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            setState(() => categoryId = cat['id'] as String);
+            setState(() {
+              categoryId = cat['id'] as String;
+              similar = null;
+            });
             // next: the description, centred on screen with the cursor in it
+            // (unless this room already has an open report of this kind)
             focusDescription();
+            checkSimilar();
           },
           child: Container(
             constraints: const BoxConstraints(minHeight: 98),

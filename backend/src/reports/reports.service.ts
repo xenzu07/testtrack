@@ -17,8 +17,7 @@ import { RouteReportDto } from './dto/route-report.dto';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
-import { DuplicatesService } from '../duplicates/duplicates.service';
-import { syncLinkedCopies } from '../duplicates/report-links';
+import { PriorityService } from '../priority/priority.service';
 import { URGENCY_FOR_LEVEL, scorePriority } from '../priority/priority-scoring';
 
 // Internal triage data that reporters do not see. They do see the resulting
@@ -46,12 +45,6 @@ export function forReporter<T extends object | null>(report: T): T {
   if (!report) return report;
   const copy = { ...report } as Record<string, unknown>;
   for (const f of INTERNAL_FIELDS) delete copy[f];
-  // a reporter never sees who else reported the same problem
-  const dup = copy.duplicateOf as Record<string, unknown> | null | undefined;
-  if (dup && 'reporter' in dup) {
-    const { reporter: _hidden, ...rest } = dup;
-    copy.duplicateOf = rest;
-  }
   return copy as T;
 }
 
@@ -78,31 +71,13 @@ const reportInclude = {
       decisionNote: true,
     },
   },
-  // a linked duplicate is handled under the original report's job order
-  duplicateOf: {
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-      category: { select: { name: true } },
-      location: { select: { building: true, floor: true, room: true } },
-      // coordinators only: removed for reporters (see forReporter)
-      reporter: { select: { fullName: true } },
-      jobOrder: {
-        select: {
-          id: true,
-          jobOrderNo: true,
-          status: true,
-          targetDate: true,
-          materialsNote: true,
-          technician: { select: { id: true, fullName: true } },
-        },
-      },
-    },
-  },
   logs: { orderBy: { createdAt: 'asc' } },
   feedback: true,
 } satisfies Prisma.ReportInclude;
+
+/** Shown to a reporter whose report repeats one still being handled. */
+export const SIMILAR_ONGOING =
+  'A similar report is already being processed. Please report a different issue or try submitting again later.';
 
 @Injectable()
 export class ReportsService {
@@ -110,7 +85,7 @@ export class ReportsService {
     private prisma: PrismaService,
     private events: EventsGateway,
     private storage: PhotoStorageService,
-    private duplicates: DuplicatesService,
+    private priority: PriorityService,
     private notifications: NotificationsService,
   ) {}
 
@@ -154,6 +129,12 @@ export class ReportsService {
       throw new NotFoundException('Location not found');
     }
 
+    // one report per problem: refused while the same kind of problem in the
+    // same room is still being handled (by anyone's report)
+    if (await this.similarOngoing(dto.locationId, dto.categoryId)) {
+      throw new ConflictException(SIMILAR_ONGOING);
+    }
+
     // first estimate of the priority from the report itself
     const initial = scorePriority({
       categorySeverity: category.severity,
@@ -183,8 +164,7 @@ export class ReportsService {
             // rule-based routing: category -> default trade unit
             proposedTradeUnitId: category.defaultTradeUnitId,
             description: dto.description,
-            // set by the system, never by the reporter (recalculated right
-            // after, once duplicates are known)
+            // set by the system, never by the reporter (recalculated right after)
             urgency: URGENCY_FOR_LEVEL[initial.level],
             priority: initial.level,
             autoPriority: initial.level,
@@ -228,8 +208,11 @@ export class ReportsService {
       this.notifications.emit({ type: 'report.submitted', reportId: created.id, actorId: userId });
     }
     if (!created) return created;
-    // separate modules: duplicate detection, then priority scoring
-    await this.duplicates.analyseNewReport(created.id);
+    try {
+      await this.priority.recalculate(created.id);
+    } catch {
+      // the first estimate above stays; the coordinator can still review it
+    }
     this.notifications.emitPriorityReview([created.id]);
     return forReporter(
       await this.prisma.report.findUnique({
@@ -271,19 +254,11 @@ export class ReportsService {
       ? `Routing to ${unit.name} confirmed`
       : `Reassigned from ${report.proposedTradeUnit.name} to ${unit.name}`;
 
-    let linkedReporters: string[] = [];
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.report.update({
         where: { id },
         data: { proposedTradeUnitId: unit.id, status: Status.UNDER_REVIEW },
       });
-      linkedReporters = await syncLinkedCopies(
-        tx,
-        id,
-        Status.UNDER_REVIEW,
-        userId,
-        note,
-      );
       await tx.statusLog.create({
         data: {
           reportId: id,
@@ -303,25 +278,22 @@ export class ReportsService {
         status: Status.UNDER_REVIEW,
         message: note,
       },
-      [report.reporterId, ...linkedReporters],
+      [report.reporterId],
     );
     this.notifications.emit({ type: 'report.routed', reportId: id, actorId: userId, note });
     return updated;
   }
 
   // A coordinator opened a new report: it is now Under review. Only a
-  // Submitted report without a job order changes; opening it again, or a
-  // report linked to another one (its status follows that report), does nothing.
+  // Submitted report without a job order changes; opening it again does nothing.
   async startReview(id: string, userId: string) {
     const report = await this.prisma.report.findUnique({
       where: { id },
-      select: { id: true, reporterId: true, duplicateOfId: true },
+      select: { id: true, reporterId: true },
     });
     if (!report) throw new NotFoundException('Report not found');
-    if (report.duplicateOfId) return { changed: false };
 
     const note = 'Opened by the coordinator for review';
-    let linkedReporters: string[] = [];
     const changed = await this.prisma.$transaction(async (tx) => {
       // the status check inside the update keeps two coordinators opening
       // the report at once from both logging it
@@ -330,7 +302,6 @@ export class ReportsService {
         data: { status: Status.UNDER_REVIEW },
       });
       if (res.count === 0) return false;
-      linkedReporters = await syncLinkedCopies(tx, id, Status.UNDER_REVIEW, userId, note);
       await tx.statusLog.create({
         data: {
           reportId: id,
@@ -346,7 +317,7 @@ export class ReportsService {
 
     this.events.statusChanged(
       { reportId: id, jobOrderId: null, status: Status.UNDER_REVIEW, message: note },
-      [report.reporterId, ...linkedReporters],
+      [report.reporterId],
     );
     // the reporter is told "Your ... report is being reviewed."
     this.notifications.emit({ type: 'report.routed', reportId: id, actorId: userId, note: '' });
@@ -359,31 +330,31 @@ export class ReportsService {
       include: reportInclude,
       orderBy: { createdAt: 'desc' },
     });
-    // someone who reported the same problem twice sees it once: the repeat
-    // is dropped when its original is also theirs
-    const mine = new Set(reports.map((r) => r.id));
-    return reports
-      .filter((r) => !r.duplicateOfId || !mine.has(r.duplicateOfId))
-      .map(forReporter);
+    return reports.map(forReporter);
   }
 
-  // coordinators/admins: includes priority and open duplicate flags
-  // Reports linked to another report of the same problem are left out: the
-  // original is listed and handled for all of them (they are shown on its
-  // page under "Possible duplicates").
+  /**
+   * Whether the same kind of problem in the same room (building, floor and
+   * room) already has a report still being handled, whoever sent it.
+   */
+  async similarOngoing(locationId: string, categoryId: string) {
+    const found = await this.prisma.report.findFirst({
+      where: { locationId, categoryId, status: { notIn: [Status.CLOSED, Status.CANCELLED] } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  // coordinators/admins: includes priority
   findAll(filters: ListReportsDto) {
     return this.prisma.report.findMany({
       where: {
-        duplicateOfId: null,
         archivedAt: null,
         status: filters.status,
         urgency: filters.urgency,
         categoryId: filters.categoryId,
       },
-      include: {
-        ...reportInclude,
-        _count: { select: { duplicateFlags: { where: { status: 'OPEN' } } } },
-      },
+      include: reportInclude,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -410,13 +381,6 @@ export class ReportsService {
     if (!report) throw new NotFoundException('Report not found');
     if (report.reporterId !== userId) {
       throw new ForbiddenException('You can only rate your own reports');
-    }
-    // a report linked as a duplicate is closed at once, but nothing was
-    // repaired under it: the repair is rated on the earlier report
-    if (report.duplicateOfId) {
-      throw new BadRequestException(
-        'This report was joined to an earlier report of the same problem, so there is no repair to rate here',
-      );
     }
     if (report.status !== Status.CLOSED) {
       throw new BadRequestException(

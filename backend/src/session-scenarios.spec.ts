@@ -1,9 +1,7 @@
 // Scenario tests for the coordinator workflow rules:
 //   - a technician holds at most MAX_ACTIVE_JOBS active jobs
 //   - opening a Submitted report puts it Under review (once)
-//   - linked duplicates and cancelled merged jobs are left out of lists
 //   - a linked report's priority cannot be changed
-//   - duplicate detection flags only the earliest matching report
 //   - three or more reports of one problem end up under one main report
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Role, Status } from '@prisma/client';
@@ -12,8 +10,6 @@ import { TechniciansService } from './technicians/technicians.service';
 import { JobOrdersService } from './job-orders/job-orders.service';
 import { ReportsService } from './reports/reports.service';
 import { PriorityService } from './priority/priority.service';
-import { DuplicatesService } from './duplicates/duplicates.service';
-import { linkSameProblem } from './duplicates/report-links';
 
 const TECH = { id: 'tech1', fullName: 'Plumber One', role: Role.TECHNICIAN, isActive: true };
 
@@ -193,54 +189,6 @@ describe('the Job Order Form gates the job order', () => {
 
 /* ------------------------------------------------------------ lists */
 
-describe('lists leave out duplicates', () => {
-  it('job order lists (coordinator and technician) leave out cancelled merged jobs', async () => {
-    const prisma = { jobOrder: { findMany: jest.fn().mockResolvedValue([]) } };
-    const svc = new JobOrdersService(prisma as never, {} as never, {} as never, {} as never, {} as never);
-    await svc.findAll();
-    const active = { archivedAt: null };
-    expect(prisma.jobOrder.findMany.mock.calls[0][0].where).toEqual({ status: { not: Status.CANCELLED }, report: active });
-    await svc.findAll(Status.CLOSED);
-    expect(prisma.jobOrder.findMany.mock.calls[1][0].where).toEqual({ status: Status.CLOSED, report: active });
-    await svc.findAssigned('tech1');
-    // the technician's job list is not affected by any archive
-    expect(prisma.jobOrder.findMany.mock.calls[2][0].where).toEqual({
-      technicianId: 'tech1',
-      status: { not: Status.CANCELLED },
-    });
-    // the archive view lists only archived ones
-    await svc.findAll(undefined, true);
-    expect(prisma.jobOrder.findMany.mock.calls[3][0].where.report).toEqual({ archivedAt: { not: null } });
-  });
-
-  it('the coordinator report list leaves out linked copies', async () => {
-    const prisma = { report: { findMany: jest.fn().mockResolvedValue([]) } };
-    const svc = new ReportsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
-    await svc.findAll({});
-    expect(prisma.report.findMany.mock.calls[0][0].where.duplicateOfId).toBeNull();
-  });
-
-  it("a reporter never sees who reported the earlier, linked report", async () => {
-    const reports = [{ id: 'mine', duplicateOfId: 'theirs', duplicateOf: { id: 'theirs', reporter: { fullName: 'Carlo Dizon' } } }];
-    const prisma = { report: { findMany: jest.fn().mockResolvedValue(reports) } };
-    const svc = new ReportsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
-    const out = (await svc.findMine('r1')) as { duplicateOf: Record<string, unknown> }[];
-    expect(out[0].duplicateOf).toEqual({ id: 'theirs' });
-  });
-
-  it("a reporter's repeat of their own report is shown once; a link to someone else's report stays", async () => {
-    const reports = [
-      { id: 'mine-repeat', duplicateOfId: 'mine-original' },
-      { id: 'mine-original', duplicateOfId: null },
-      { id: 'linked-to-other', duplicateOfId: 'someone-elses' },
-    ];
-    const prisma = { report: { findMany: jest.fn().mockResolvedValue(reports) } };
-    const svc = new ReportsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
-    const out = (await svc.findMine('r1')) as { id: string }[];
-    expect(out.map((r) => r.id)).toEqual(['mine-original', 'linked-to-other']);
-  });
-});
-
 /* ------------------------------------------------------------ under review */
 
 describe('opening a report puts it Under review', () => {
@@ -283,220 +231,11 @@ describe('opening a report puts it Under review', () => {
     expect(tx.statusLog.create).not.toHaveBeenCalled();
     expect(notifications.emit).not.toHaveBeenCalled();
   });
-
-  it('a linked report is left alone (it follows its main report)', async () => {
-    const { svc, tx } = setup({ id: 'rep2', reporterId: 'r2', duplicateOfId: 'rep1' });
-    expect(await svc.startReview('rep2', 'coord')).toEqual({ changed: false });
-    expect(tx.report.updateMany).not.toHaveBeenCalled();
-  });
 });
 
 /* ------------------------------------------------------------ priority */
 
-describe('priority of a linked report', () => {
-  const linked = { id: 'rep2', priority: 'P2', autoPriority: 'P2', priorityLocked: false, duplicateOfId: 'rep1' };
-
-  it('cannot be confirmed or changed', async () => {
-    const prisma = { report: { findUnique: jest.fn().mockResolvedValue(linked), update: jest.fn() } };
-    const svc = new PriorityService(prisma as never);
-    await expect(svc.confirm('rep2', 'coord')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(svc.adjust('rep2', 'coord', 'P1', 'urgent leak')).rejects.toThrow(/Change the priority on that report/);
-    expect(prisma.report.update).not.toHaveBeenCalled();
-  });
-
-  it('is never put up for review again when recalculated', async () => {
-    const report = {
-      status: Status.UNDER_REVIEW,
-      jobOrder: null,
-      affectedPeople: null, // missing answers would normally ask for review
-      safetyHazard: null,
-      blocksUse: null,
-      priority: 'P3',
-      priorityLocked: false,
-      reviewFlags: [],
-      needsReview: false,
-      duplicateOfId: 'rep1',
-      category: { severity: 2 },
-      _count: { duplicates: 0, duplicateFlags: 1 },
-    };
-    const prisma = { report: { findUnique: jest.fn().mockResolvedValue(report), update: jest.fn() } };
-    await new PriorityService(prisma as never).recalculate('rep2');
-    expect(prisma.report.update.mock.calls[0][0].data.needsReview).toBe(false);
-  });
-});
-
 /* ------------------------------------------------------------ detection */
-
-describe('duplicate detection', () => {
-  const loc = { building: 'CTMO Building', floor: '1st Floor' };
-  const base = { categoryId: 'leak', locationId: 'room1', description: 'Water leaking from the ceiling', location: loc };
-
-  it('flags only the earliest matching report', async () => {
-    const newest = { id: 'new', createdAt: new Date('2026-11-26T10:00:00Z'), ...base };
-    const earliest = { id: 'earliest', createdAt: new Date('2026-11-20T10:00:00Z'), ...base };
-    const middle = { id: 'middle', createdAt: new Date('2026-11-24T10:00:00Z'), ...base };
-    const prisma = {
-      report: {
-        findUnique: jest.fn().mockResolvedValue(newest),
-        // the database returns newest first
-        findMany: jest.fn().mockResolvedValue([middle, earliest]),
-      },
-      duplicateFlag: { upsert: jest.fn() },
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, {} as never);
-    expect(await svc.detectFor('new')).toBe(1);
-    expect(prisma.duplicateFlag.upsert).toHaveBeenCalledTimes(1);
-    expect(prisma.duplicateFlag.upsert.mock.calls[0][0].create).toMatchObject({ reportId: 'new', candidateId: 'earliest' });
-    // only originals are compared, never linked copies
-    expect(prisma.report.findMany.mock.calls[0][0].where.duplicateOfId).toBeNull();
-  });
-
-  it('an obvious match beats an older weak one', async () => {
-    // same category, same building, but another room and other wording
-    const olderWeak = {
-      id: 'older-weak',
-      createdAt: new Date('2026-11-01T10:00:00Z'),
-      categoryId: 'leak',
-      locationId: 'room9',
-      description: 'Pipe near the stairs drips sometimes',
-      location: loc,
-    };
-    const sameRoom = { id: 'same-room', createdAt: new Date('2026-11-25T10:00:00Z'), ...base };
-    const prisma = {
-      report: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'new', createdAt: new Date('2026-11-26T10:00:00Z'), ...base }),
-        findMany: jest.fn().mockResolvedValue([sameRoom, olderWeak]),
-      },
-      duplicateFlag: { upsert: jest.fn() },
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, {} as never);
-    expect(await svc.detectFor('new')).toBe(1);
-    expect(prisma.duplicateFlag.upsert.mock.calls[0][0].create.candidateId).toBe('same-room');
-  });
-
-  it('another room on the same floor loses to the same room, even with the same wording', async () => {
-    const otherRoom = { ...base, id: 'other-room', locationId: 'clinic', createdAt: new Date('2026-11-01T10:00:00Z') };
-    const sameRoom = { ...base, id: 'same-room', createdAt: new Date('2026-11-25T10:00:00Z') };
-    const prisma = {
-      report: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'new', createdAt: new Date('2026-11-26T10:00:00Z'), ...base }),
-        findMany: jest.fn().mockResolvedValue([sameRoom, otherRoom]),
-      },
-      duplicateFlag: { upsert: jest.fn() },
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, {} as never);
-    await svc.detectFor('new');
-    expect(prisma.duplicateFlag.upsert.mock.calls[0][0].create.candidateId).toBe('same-room');
-  });
-
-  it('the same room wins even when another room has identical wording and is older', async () => {
-    const otherRoom = { ...base, id: 'other-room', locationId: 'clinic', createdAt: new Date('2026-11-01T10:00:00Z') };
-    const sameRoom = {
-      ...base,
-      id: 'same-room',
-      description: 'Ceiling is leaking water near the door',
-      createdAt: new Date('2026-11-25T10:00:00Z'),
-    };
-    const prisma = {
-      report: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'new', createdAt: new Date('2026-11-26T10:00:00Z'), ...base }),
-        findMany: jest.fn().mockResolvedValue([sameRoom, otherRoom]),
-      },
-      duplicateFlag: { upsert: jest.fn() },
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, {} as never);
-    await svc.detectFor('new');
-    expect(prisma.duplicateFlag.upsert.mock.calls[0][0].create.candidateId).toBe('same-room');
-  });
-
-  it('flags nothing when no earlier report is similar enough', async () => {
-    const prisma = {
-      report: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'new', createdAt: new Date(), ...base }),
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'other',
-            createdAt: new Date('2026-11-01'),
-            categoryId: 'chair',
-            locationId: 'room9',
-            description: 'Broken chair',
-            location: { building: 'CTMO Building', floor: '3rd Floor' },
-          },
-        ]),
-      },
-      duplicateFlag: { upsert: jest.fn() },
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, {} as never);
-    expect(await svc.detectFor('new')).toBe(0);
-    expect(prisma.duplicateFlag.upsert).not.toHaveBeenCalled();
-  });
-});
 
 /* ------------------------------------------------------------ three reports */
 
-describe('three reports of one problem', () => {
-  type Flag = { id: string; reportId: string; candidateId: string; status: string };
-  type Pair = { reportId?: string; candidateId?: string };
-  // minimal in-memory database for linkSameProblem
-  function db() {
-    const r: Record<string, { id: string; status: Status; reporterId: string; duplicateOfId: string | null; jobOrder: null }> = {};
-    for (const id of ['a', 'b', 'c'])
-      r[id] = { id, status: Status.UNDER_REVIEW, reporterId: `rep-${id}`, duplicateOfId: null, jobOrder: null };
-    const flags: Flag[] = [
-      { id: 'b-a', reportId: 'b', candidateId: 'a', status: 'CONFIRMED' },
-      { id: 'c-b', reportId: 'c', candidateId: 'b', status: 'OPEN' },
-    ];
-    const matches = (f: Flag, o: Pair) =>
-      (o.reportId ?? f.reportId) === f.reportId && (o.candidateId ?? f.candidateId) === f.candidateId;
-    const tx = {
-      report: {
-        findUnique: jest.fn(({ where }) => Promise.resolve(r[where.id] ? { ...r[where.id] } : null)),
-        findMany: jest.fn(({ where }) =>
-          Promise.resolve(
-            Object.values(r).filter(
-              (x) => x.duplicateOfId === where.duplicateOfId && (!where.status?.not || x.status !== where.status.not),
-            ),
-          ),
-        ),
-        update: jest.fn(({ where, data }) => Promise.resolve(Object.assign(r[where.id], data))),
-        updateMany: jest.fn(({ where, data }) => {
-          Object.values(r)
-            .filter((x) => x.duplicateOfId === where.duplicateOfId)
-            .forEach((x) => Object.assign(x, data));
-          return Promise.resolve({ count: 1 });
-        }),
-      },
-      jobOrder: { update: jest.fn() },
-      jobAssignment: { updateMany: jest.fn() },
-      materialDelay: { updateMany: jest.fn() },
-      statusLog: { create: jest.fn() },
-      duplicateFlag: {
-        findMany: jest.fn(({ where }) =>
-          Promise.resolve(flags.filter((f) => f.status === where.status && where.OR.some((o: Pair) => matches(f, o)))),
-        ),
-        count: jest.fn(({ where }) => Promise.resolve(flags.filter((f) => where.OR.some((o: Pair) => matches(f, o))).length)),
-        delete: jest.fn(({ where }) => Promise.resolve(flags.splice(flags.findIndex((f) => f.id === where.id), 1))),
-        update: jest.fn(({ where, data }) => Promise.resolve(Object.assign(flags.find((f) => f.id === where.id)!, data))),
-      },
-    };
-    return { tx, r, flags };
-  }
-
-  it('after B is linked to A, C is decided against A and links to A (no chain)', async () => {
-    const { tx, r, flags } = db();
-    await linkSameProblem(tx as never, 'a', 'b', 'coord');
-    expect(r.b.duplicateOfId).toBe('a');
-    // C's open suggestion now points at the main report A
-    expect(flags.find((f) => f.id === 'c-b')).toMatchObject({ reportId: 'c', candidateId: 'a', status: 'OPEN' });
-
-    await linkSameProblem(tx as never, 'a', 'c', 'coord');
-    expect(r.c.duplicateOfId).toBe('a');
-    expect(r.a.duplicateOfId).toBeNull();
-  });
-
-  it('linking a report to a copy instead of the original is refused', async () => {
-    const { tx } = db();
-    await linkSameProblem(tx as never, 'a', 'b', 'coord');
-    await expect(linkSameProblem(tx as never, 'b', 'c', 'coord')).rejects.toThrow(/link to the original/);
-  });
-});

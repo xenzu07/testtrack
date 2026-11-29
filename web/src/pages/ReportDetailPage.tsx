@@ -25,7 +25,7 @@ import type {
 } from '../types';
 import { useRealtime } from '../socket';
 import { useNavSection } from '../navSection';
-import { DuplicatesPanel, PriorityPanel, RecommendationBox } from './report-triage';
+import { PriorityPanel, RecommendationBox } from './report-triage';
 import { ArchiveIcon, useArchiveInfo } from '../archive';
 
 // timeline dot colour per status (matches the status labels)
@@ -47,18 +47,7 @@ function logTitle(l: StatusLog): { title: string; dot: string } {
   if (r.startsWith('Job Order Form') && r.includes(' approved')) return { title: 'Request accepted', dot: 'review' };
   if (r.startsWith('Job Order Form') && r.includes('returned for changes')) return { title: 'Form returned', dot: 'delayed' };
   if (r.startsWith('Job Order Form') && r.includes('received by the GSO')) return { title: 'Form received', dot: 'review' };
-  if (r.startsWith('Linked to an earlier report')) return { title: 'Closed · linked as a duplicate', dot: 'closed' };
   return { title: statusLabel(l.newStatus), dot: STATUS_DOT[l.newStatus] };
-}
-
-// the link entry, told with the earlier report's details
-function linkedText(l: StatusLog, report: Report): string | null {
-  const main = report.duplicateOf;
-  if (!main || !(l.remarks ?? '').startsWith('Linked to an earlier report')) return null;
-  const what = main.category?.name ?? 'an earlier report';
-  const when = main.createdAt ? ` reported ${formatDay(main.createdAt)}` : '';
-  const who = main.reporter ? ` by ${main.reporter.fullName}` : '';
-  return `Same problem as ${what}${when}${who}. Work continues there.`;
 }
 
 export default function ReportDetailPage() {
@@ -70,7 +59,7 @@ export default function ReportDetailPage() {
   const [error, setError] = useState<string | null>(null);
   // sidebar: Pending Reports until it has a job order (or is archived), then Job Orders
   useNavSection(
-    report ? (report.jobOrder && !report.duplicateOfId) || report.archivedAt ? '/job-orders' : '/queue' : null,
+    report ? report.jobOrder || report.archivedAt ? '/job-orders' : '/queue' : null,
   );
 
   const load = useCallback(async () => {
@@ -83,7 +72,7 @@ export default function ReportDetailPage() {
       let r = first;
       let changed = false;
       // opening a new report puts it Under review (the reporter is told)
-      if (r.data.status === 'SUBMITTED' && !r.data.jobOrder && !r.data.duplicateOfId) {
+      if (r.data.status === 'SUBMITTED' && !r.data.jobOrder) {
         try {
           const res = await api.patch<{ changed: boolean }>(`/reports/${id}/review`);
           changed ||= res.data.changed;
@@ -93,7 +82,7 @@ export default function ReportDetailPage() {
       }
       // ... and marks its signed Job Order Form received
       const form = r.data.jobOrderForm;
-      if (form?.status === 'SUBMITTED' && !r.data.duplicateOfId && !receiving.has(form.id)) {
+      if (form?.status === 'SUBMITTED' && !receiving.has(form.id)) {
         receiving.add(form.id);
         try {
           await api.post(`/job-order-forms/${form.id}/receive`);
@@ -137,7 +126,7 @@ export default function ReportDetailPage() {
     return <ErrorBox message={error ?? 'Report not found'} onRetry={() => void load()} />;
   }
 
-  const hasJob = Boolean(report.jobOrder) && !report.duplicateOfId;
+  const hasJob = Boolean(report.jobOrder);
 
   return (
     <div>
@@ -158,7 +147,6 @@ export default function ReportDetailPage() {
         <div className="head-badges">
           {/* an archived report is finished: "Archived" says it all */}
           {report.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <StatusBadge status={report.status} />}
-          {report.duplicateOfId && <Flag kind="info">Duplicate</Flag>}
           {job && hasJob && isOverdue(job) && <Flag kind="danger">Overdue</Flag>}
           <PriorityBadge priority={report.priority} />
           <RefreshButton onClick={() => void load()} />
@@ -166,8 +154,7 @@ export default function ReportDetailPage() {
       </div>
 
       <div className="card card-tight">
-        {/* a linked report stopped at review: it was closed without a job order */}
-        <StatusStepper status={report.duplicateOfId ? 'UNDER_REVIEW' : report.status} />
+        <StatusStepper status={report.status} />
       </div>
 
       <div className="grid-2 detail-grid">
@@ -214,7 +201,7 @@ export default function ReportDetailPage() {
                       <span className="tl-status">{t.title}</span>
                       <span className="tl-time">{formatDateTime(l.createdAt)}</span>
                     </div>
-                    {l.remarks && <p>{linkedText(l, report) ?? l.remarks}</p>}
+                    {l.remarks && <p>{l.remarks}</p>}
                     {mediaUrl(l.photoUrl) && (
                       <a href={mediaUrl(l.photoUrl)} target="_blank" rel="noreferrer">
                         <img className="thumb" src={mediaUrl(l.photoUrl)} alt="Work photo" />
@@ -316,8 +303,6 @@ function StagePanel({
   tradeUnits: TradeUnit[];
   onDone: () => void;
 }) {
-  if (report.duplicateOfId) return <LinkedStage report={report} onDone={onDone} />;
-
   if (!report.jobOrder || !job) {
     const form = report.jobOrderForm;
     if (!form) return <NoFormStage report={report} onDone={onDone} />;
@@ -341,12 +326,6 @@ function StagePanel({
       return (
         <Stage label="Job order" title={`Job order ${job.jobOrderNo}`} tag={<Flag kind="danger">Cancelled</Flag>}>
           <p className="muted">{job.cancelReason ?? 'This job order was cancelled.'}</p>
-          {job.mergedInto && (
-            <p>
-              The work continues under{' '}
-              <Link to={`/reports/${job.mergedInto.reportId}`}>{job.mergedInto.jobOrderNo}</Link>.
-            </p>
-          )}
         </Stage>
       );
   }
@@ -354,10 +333,7 @@ function StagePanel({
 
 /* ---------- step 1: the reporter's signed job request ---------- */
 
-// Step 1 card, in sequence. When the system suspects the report repeats an
-// earlier one, the duplicate check comes first and is all that shows: Same
-// problem links and closes the report (no job request to accept); Not a
-// duplicate moves on to accepting or returning the job request.
+// Step 1 card: the reporter's job request, to accept or return.
 function JobRequestCard({
   report,
   onDone,
@@ -373,50 +349,14 @@ function JobRequestCard({
   lead?: ReactNode;
   children?: ReactNode;
 }) {
-  // null until the suggestions have loaded
-  const [openDups, setOpenDups] = useState<number | null>(null);
-  const [cleared, setCleared] = useState(false);
-  const onOpenCount = useCallback((n: number) => {
-    setOpenDups((prev) => {
-      if (prev !== null && prev > 0 && n === 0) setCleared(true);
-      return n;
-    });
-  }, []);
-  const checking = openDups !== null && openDups > 0;
-
   return (
     <div className="card stage">
-      <StageTop step={1} label={checking ? 'Duplicate check' : 'Job request'}>
-        {checking ? <ActionNeeded /> : openDups === null ? null : tag}
+      <StageTop step={1} label="Job request">
+        {tag}
       </StageTop>
-      {openDups === null && <p className="muted">Checking for possible duplicates...</p>}
-      {checking && (
-        <>
-          <h2>Is this a duplicate?</h2>
-        </>
-      )}
-      {/* always mounted: it finds the suggestions and reports how many are open */}
-      <div hidden={!checking} className="stage-dup-panel">
-        <DuplicatesPanel report={report} onChanged={onDone} onOpenCount={onOpenCount} />
-      </div>
-      {checking && (
-        <Locked>Accepting or returning the job request unlocks after the duplicate check.</Locked>
-      )}
-      {openDups === 0 && (
-        <>
-          {cleared && (
-            <div className="done-strip" style={{ margin: '6px 0 14px' }}>
-              <CheckIcon />
-              <span>
-                <b>Duplicate check done</b> · not a duplicate
-              </span>
-            </div>
-          )}
-          <h2>{title}</h2>
-          {lead && <p className="lead">{lead}</p>}
-          {children}
-        </>
-      )}
+      <h2>{title}</h2>
+      {lead && <p className="lead">{lead}</p>}
+      {children}
     </div>
   );
 }
@@ -605,20 +545,9 @@ function ReturnedStage({ report, onDone }: { report: Report; onDone: () => void 
 function ReviewStage({ report, tradeUnits, onDone }: { report: Report; tradeUnits: TradeUnit[]; onDone: () => void }) {
   const form = useForm(report.jobOrderForm?.id);
   const [tab, setTab] = useState('rev');
-  const [openDups, setOpenDups] = useState(0);
-  const [hasDups, setHasDups] = useState(false);
   const tabs = [
     { id: 'rev', label: 'Review and assign' },
     { id: 'pri', label: 'Priority', extra: report.needsReview ? <ActionDot /> : undefined },
-    ...(hasDups || openDups > 0
-      ? [
-          {
-            id: 'dup',
-            label: 'Possible duplicates',
-            extra: openDups > 0 ? <span className="tab-count tab-count-alert">{openDups}</span> : undefined,
-          },
-        ]
-      : []),
   ];
   return (
     <div className="card side-tabs stage-tabs">
@@ -656,104 +585,11 @@ function ReviewStage({ report, tradeUnits, onDone }: { report: Report; tradeUnit
       <div className="tab-panel" role="tabpanel" id="panel-pri" aria-labelledby="tab-pri" hidden={tab !== 'pri'}>
         <PriorityPanel report={report} onChanged={onDone} />
       </div>
-      <div className="tab-panel" role="tabpanel" id="panel-dup" aria-labelledby="tab-dup" hidden={tab !== 'dup'}>
-        <DuplicatesPanel report={report} onChanged={onDone} onOpenCount={setOpenDups} onHasContent={setHasDups} />
-      </div>
     </div>
   );
 }
 
 const ActionDot = () => <span className="tab-dot" aria-label="Action needed" />;
-
-/* ---------- linked as a duplicate ---------- */
-
-function LinkedStage({ report, onDone }: { report: Report; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const main = report.duplicateOf;
-  const linkedAt = [...report.logs].reverse().find((l) => (l.remarks ?? '').startsWith('Linked to an earlier report'))?.createdAt;
-  const form = report.jobOrderForm;
-
-  async function unlink() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post(`/reports/${report.id}/unlink-duplicate`);
-      onDone();
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="card stage">
-      <StageTop step={1} label="Job request">
-        <Flag kind="ok">Closed</Flag>
-      </StageTop>
-      <div className="done-strip" style={{ margin: '6px 0 14px' }}>
-        <CheckIcon />
-        <span>
-          <b>Linked as a duplicate</b> · this report is closed
-        </span>
-      </div>
-      <h2>Handled with the earlier report</h2>
-      <p className="lead">
-        {linkedAt ? `You marked this as the same problem on ${formatDateTime(linkedAt)}. ` : 'Marked as the same problem as an earlier report. '}
-        It needs no job order of its own; the work continues under the earlier report.
-      </p>
-      {main && (
-        <div className="dup-card" style={{ marginTop: 0 }}>
-          <div className="dup-top">
-            <strong>
-              {main.category?.name ?? 'Earlier report'}
-              {main.location?.room ? ` · ${main.location.room}` : ''}
-            </strong>
-            <StatusBadge status={main.status} />
-          </div>
-          <span className="muted small">
-            {[
-              main.createdAt && `Reported ${formatDay(main.createdAt)}${main.reporter ? ` by ${main.reporter.fullName}` : ''}`,
-              main.jobOrder?.jobOrderNo,
-              main.jobOrder?.technician?.fullName,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </div>
-      )}
-      <dl className="kv">
-        <dt>Reporter</dt>
-        <dd>
-          {report.reporter.fullName} sees “Linked to an earlier report” and gets updates on the repair. They can't open the
-          other reporter's report.
-        </dd>
-        <dt>Job request</dt>
-        <dd>
-          {form ? (
-            <>
-              {form.formNo} · <span className="badge f-CLOSED">Closed</span> no job order needed
-            </>
-          ) : (
-            'Not needed'
-          )}
-        </dd>
-      </dl>
-      <div className="btn-row" style={{ marginTop: 16 }}>
-        <Link className="btn btn-primary" to={`/reports/${report.duplicateOfId}`}>
-          Open the earlier report
-        </Link>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void unlink()}>
-          {busy ? 'Unlinking...' : 'Unlink'}
-        </button>
-      </div>
-      {error && <p className="error-text">{error}</p>}
-      <p className="muted small" style={{ margin: '8px 0 0' }}>
-        Unlink only if it turns out to be a separate problem. The report reopens as Under review.
-      </p>
-    </div>
-  );
-}
 
 /* ---------- steps 3 to 6: the job order ---------- */
 
@@ -1074,7 +910,7 @@ function ArchiveStage({ report, onDone }: { report: Report; onDone: () => void }
     <Stage
       label="Archive"
       title="Move to the archive"
-      lead={`${days > 0 ? `This report is archived automatically ${days} days after closing. ` : ''}Archive it now to take it out of the lists; it stays in Analytics and can be restored any time. Reports linked to it as duplicates go with it.`}
+      lead={`${days > 0 ? `This report is archived automatically ${days} days after closing. ` : ''}Archive it now to take it out of the lists; it stays in Analytics and can be restored any time.`}
     >
       <div className="btn-row">
         <button type="button" className="btn" disabled={busy} onClick={() => void change(true)}>

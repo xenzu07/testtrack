@@ -123,14 +123,8 @@ export class NotificationsService {
   // Coordinators are told when a report waits for a manual priority check;
   // once per set of review reasons.
   async checkPriorityReview(reportIds: string[]) {
-    // a new report can also put the earlier report it resembles up for review
-    const candidates = await this.prisma.duplicateFlag.findMany({
-      where: { reportId: { in: reportIds } },
-      select: { candidateId: true },
-    });
-    const ids = [...new Set([...reportIds, ...candidates.map((c) => c.candidateId)])];
     const reports = await this.prisma.report.findMany({
-      where: { id: { in: ids }, needsReview: true },
+      where: { id: { in: reportIds }, needsReview: true },
       select: { id: true },
     });
     for (const r of reports) await this.deliver({ type: 'priority.review', reportId: r.id });

@@ -3,7 +3,6 @@
 //
 // Reports (coordinator view), filtered by period/category/building/status:
 //   submitted      reports created in the period
-//   unique problems  of those, not linked as a duplicate of another report
 //   pending        Submitted or Under review (no job order yet)
 //   ongoing        Assigned, In progress or Delayed
 //   completed      Completed (awaiting verification) or Closed (verified)
@@ -21,8 +20,7 @@
 //   completion rate  of the jobs accepted in the period, the share now
 //                  completed
 //   active         jobs assigned to them right now (any period)
-//   Job orders cancelled as merged duplicates never count (one problem =
-//   one job order).
+//   Cancelled job orders (merged under the old duplicate links) never count.
 
 import {
   ForbiddenException,
@@ -304,7 +302,6 @@ export class AnalyticsService {
 
     const [
       byStatus,
-      uniqueProblems,
       byCategory,
       byLocation,
       byPriority,
@@ -323,7 +320,6 @@ export class AnalyticsService {
         where,
         _count: { _all: true },
       }),
-      this.prisma.report.count({ where: { ...where, duplicateOfId: null } }),
       this.prisma.report.groupBy({
         by: ['categoryId'],
         where,
@@ -475,7 +471,6 @@ export class AnalyticsService {
       },
       totals: {
         submitted: total,
-        uniqueProblems,
         pending: statusN(GROUPS.pending),
         ongoing: statusN(GROUPS.ongoing),
         completed: statusN(GROUPS.completed),
@@ -617,7 +612,6 @@ export class AnalyticsService {
         createdAt: true,
         status: true,
         priority: true,
-        duplicateOfId: true,
         category: { select: { name: true } },
         location: { select: { building: true, floor: true, room: true } },
         reporter: { select: { fullName: true, userType: true } },
@@ -660,7 +654,6 @@ export class AnalyticsService {
           reporterType: x.reporter.userType,
           status: x.status,
           priority: x.priority,
-          linkedDuplicate: Boolean(x.duplicateOfId),
           formNo: x.jobOrderForm?.formNo ?? null,
           jobOrderNo: job?.jobOrderNo ?? null,
           tradeUnit: job?.tradeUnit.name ?? null,

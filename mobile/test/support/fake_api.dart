@@ -47,8 +47,6 @@ Map<String, dynamic> report({
       'safetyHazard': true,
       'affectedPeople': 2,
       'blocksUse': true,
-      'duplicateOfId': null,
-      'duplicateOf': null,
       'reporter': {'id': 'rep', 'fullName': 'Maria Clara Santos-Dela Cruz', 'userType': 'student'},
       'jobOrder': status == 'SUBMITTED' || status == 'UNDER_REVIEW'
           ? null
@@ -290,6 +288,7 @@ class FakeServer implements HttpClientAdapter {
         report(id: 'g', status: 'SUBMITTED', category: 'Peeling Paint / Mold'),
       ];
     }
+    if (p == '/reports/similar') return {'exists': false, 'message': null};
     if (p.startsWith('/reports/')) return report(form: form());
     if (p == '/job-order-forms/mine') return [form()];
     if (p.startsWith('/job-order-forms/prefill/')) {

@@ -14,13 +14,12 @@ import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
-import { DuplicatesService } from '../duplicates/duplicates.service';
 import { PriorityService } from '../priority/priority.service';
-import { DecideDuplicateDto, ReviewPriorityDto } from './dto/review.dto';
+import { ReviewPriorityDto } from './dto/review.dto';
 import { RoutingService } from './routing.service';
 
 // Coordinator tools for Phase 5: the routing queue, technician
-// recommendations, priority review/override and duplicate decisions.
+// recommendations and priority review/override.
 // Paths under /reports/:id/... have more segments than /reports/:id, so they
 // never clash with the existing report routes.
 @Controller()
@@ -30,7 +29,6 @@ export class RoutingController {
   constructor(
     private routing: RoutingService,
     private priority: PriorityService,
-    private duplicates: DuplicatesService,
   ) {}
 
   @Get('routing/queue')
@@ -71,33 +69,5 @@ export class RoutingController {
       dto.priority ?? null,
       dto.reason ?? '',
     );
-  }
-
-  @Get('reports/:id/duplicates')
-  duplicatesFor(@Param('id', ParseUUIDPipe) id: string) {
-    return this.duplicates.listFor(id);
-  }
-
-  @Post('reports/:id/duplicates/:flagId')
-  @HttpCode(200)
-  decide(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('flagId', ParseUUIDPipe) flagId: string,
-    @Req() req: any,
-    @Body() dto: DecideDuplicateDto,
-  ) {
-    return this.duplicates.decide(
-      id,
-      flagId,
-      req.user.userId,
-      dto.decision,
-      dto.keepJobOrderId,
-    );
-  }
-
-  @Post('reports/:id/unlink-duplicate')
-  @HttpCode(200)
-  unlink(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
-    return this.duplicates.unlink(id, req.user.userId);
   }
 }

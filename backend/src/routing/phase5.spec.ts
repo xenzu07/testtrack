@@ -2,8 +2,6 @@ import { ConflictException } from '@nestjs/common';
 import { DuplicateStatus } from '@prisma/client';
 import { URGENCY_FOR_LEVEL, levelFor, scorePriority } from '../priority/priority-scoring';
 import { PriorityService } from '../priority/priority.service';
-import { similarity, tokens } from '../duplicates/duplicate-detection';
-import { DuplicatesService } from '../duplicates/duplicates.service';
 import { MAX_ACTIVE_JOBS, rankTechnicians, recommended } from './assignment-recommender';
 
 const base = {
@@ -59,42 +57,6 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
 
   it('writes the same level as the urgency word', () => {
     expect(URGENCY_FOR_LEVEL).toEqual({ P1: 'CRITICAL', P2: 'HIGH', P3: 'MEDIUM', P4: 'LOW' });
-  });
-});
-
-describe('duplicate detection', () => {
-  const r = (over: Partial<Parameters<typeof similarity>[0]>) => ({
-    id: 'x',
-    categoryId: 'leak',
-    locationId: 'sci-2-101',
-    building: 'Science Building',
-    floor: '2nd Floor',
-    description: 'Water is leaking from the ceiling pipe',
-    ...over,
-  });
-
-  it('same room, same category, same words: very likely', () => {
-    const s = similarity(r({}), r({ id: 'y', description: 'Ceiling pipe leaks water' }));
-    expect(s.score).toBeGreaterThanOrEqual(75);
-    expect(s.reasons).toEqual(expect.arrayContaining(['Same room', 'Same issue category']));
-  });
-
-  it('same floor and category with similar words is flagged', () => {
-    expect(similarity(r({}), r({ id: 'y', locationId: 'sci-2-cr', description: 'pipe leaking near ceiling' })).score)
-      .toBeGreaterThanOrEqual(55);
-  });
-
-  it('different buildings are never flagged, however similar', () => {
-    expect(similarity(r({}), r({ id: 'y', locationId: 'main-2-101', building: 'Main Building' })).score).toBeLessThan(55);
-  });
-
-  it('same room but unrelated problem is not flagged', () => {
-    expect(similarity(r({}), r({ id: 'y', categoryId: 'chair', description: 'Broken chair leg near the door' })).score)
-      .toBeLessThan(55);
-  });
-
-  it('normalises words', () => {
-    expect([...tokens('Leaking LEAKS leaked, the pipes!')].sort()).toEqual(['leak', 'pipe']);
   });
 });
 
@@ -156,7 +118,6 @@ describe('PriorityService.recalculate review logic', () => {
           reviewFlags: [],
           needsReview: false,
           category: { severity: 2 },
-          _count: { duplicates: 0, duplicateFlags: 0 },
           ...report,
         }),
         update,
@@ -166,13 +127,13 @@ describe('PriorityService.recalculate review logic', () => {
   }
 
   it('asks for review when a new reason appears', async () => {
-    const { svc, update } = setup({ _count: { duplicates: 0, duplicateFlags: 1 } });
+    const { svc, update } = setup({ affectedPeople: null });
     await svc.recalculate('r1');
-    expect(update.mock.calls[0][0].data).toMatchObject({ reviewFlags: ['possible_duplicate'], needsReview: true, priority: 'P4' }); // 12 + 10 = 22
+    expect(update.mock.calls[0][0].data).toMatchObject({ reviewFlags: ['impact_missing'], needsReview: true });
   });
 
   it('does not ask again for a reason the coordinator already reviewed', async () => {
-    const { svc, update } = setup({ reviewFlags: ['possible_duplicate'], needsReview: false, _count: { duplicates: 0, duplicateFlags: 1 } });
+    const { svc, update } = setup({ reviewFlags: ['impact_missing'], needsReview: false, affectedPeople: null });
     await svc.recalculate('r1');
     expect(update.mock.calls[0][0].data.needsReview).toBe(false);
   });
@@ -195,16 +156,3 @@ describe('PriorityService.recalculate review logic', () => {
   });
 });
 
-describe('DuplicatesService.decide', () => {
-  it('a flag can only be decided once', async () => {
-    const tx = { duplicateFlag: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
-    const prisma = {
-      duplicateFlag: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'f1', reportId: 'r2', candidateId: 'r1', status: DuplicateStatus.CONFIRMED }),
-      },
-      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
-    };
-    const svc = new DuplicatesService(prisma as never, {} as never, {} as never, { emit: jest.fn(), emitPriorityReview: jest.fn() } as never);
-    await expect(svc.decide('r2', 'f1', 'c1', 'dismiss')).rejects.toBeInstanceOf(ConflictException);
-  });
-});

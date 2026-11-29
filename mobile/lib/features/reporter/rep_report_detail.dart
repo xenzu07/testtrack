@@ -220,7 +220,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       Offset.zero & overlay.size,
     );
     final choice = await showMenu<String>(context: anchor, position: pos, items: [
-      if (r['duplicateOfId'] == null && (r['jobOrderForm'] != null || r['status'] != 'CLOSED'))
+      if (r['jobOrderForm'] != null || r['status'] != 'CLOSED')
         const PopupMenuItem(value: 'form', child: Text('Job Order Form')),
       if (needsRating(r)) const PopupMenuItem(value: 'rate', child: Text('Rate the repair')),
       if (r['reporterArchivedAt'] != null)
@@ -258,7 +258,6 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
     final photos = r['photos'] as List? ?? const [];
     final photoUrl = photos.isEmpty ? null : AppConfig.mediaUrl(photos.first['storageUrl']);
     final f = r['jobOrderForm'];
-    final linked = r['duplicateOfId'] != null;
 
     return MBody(bottom: 40, onRefresh: load, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -272,18 +271,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         const SizedBox(height: 6),
         H1('${r['category']['name']}', size: 22),
       ]),
-      if (linked) ...[
-        _linkedCard(),
-        // the repair is followed on the earlier report: its status, its job
-        _progressCard({...r, 'status': r['duplicateOf']?['status'] ?? r['status']}, linked: true),
-        MCard(
-          child: Column(children: [
-            if (f != null) FactLine(V2Icons.doc, 'Job Order Form ${f['formNo']} · closed, no job order needed'),
-            const FactLine(V2Icons.check, 'Your report is closed as a duplicate'),
-          ]),
-        ),
-      ] else
-        _progressCard(r),
+      _progressCard(r),
       if (needsRating(r))
         MCard(
           borderColor: c.acl,
@@ -296,7 +284,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         )
       else if (r['feedback'] != null)
         _ratingCard(r['feedback'] as Map),
-      if (!linked && (f != null || r['status'] != 'CLOSED')) _formCard(r),
+      if (f != null || r['status'] != 'CLOSED') _formCard(r),
       MCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const H2('Updates'),
@@ -304,7 +292,6 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
           V2Timeline(_updates(r)),
         ]),
       ),
-      if (!linked)
       MCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const H2('What you reported'),
@@ -317,35 +304,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
     ]);
   }
 
-  Widget _linkedCard() {
-    final c = context.v;
-    return MCard(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const IconSquare(V2Icons.link, Color(0xFF2F6FE0)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text('Linked to an earlier report',
-                    style: v2Text(size: 15, weight: FontWeight.w700, color: c.tx, height: 1.35)),
-              ),
-              const SizedBox(width: 8),
-              const StatusDot('Linked', StKind.tech),
-            ]),
-            const SizedBox(height: 4),
-            const Sub(
-              "The same problem was already reported and is being handled. Your report was joined to it, "
-              "so there's nothing more to do. You'll get updates on the repair.",
-              size: 13.5,
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _progressCard(Map r, {bool linked = false}) {
+  Widget _progressCard(Map r) {
     final c = context.v;
     final status = r['status'] as String;
     final job = activeJob(r);
@@ -357,7 +316,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
     final headline = switch (status) {
       'SUBMITTED' => 'Sent to the GSO',
       'UNDER_REVIEW' => 'The GSO is reviewing it',
-      'ASSIGNED' => first != null ? (linked ? '$first is on it' : '$first will fix it') : 'Waiting for a technician',
+      'ASSIGNED' => first != null ? '$first will fix it' : 'Waiting for a technician',
       'IN_PROGRESS' => first != null ? '$first is fixing it' : 'Being fixed',
       'DELAYED' => 'Paused for now',
       'COMPLETED' => first != null ? '$first finished · the GSO is checking' : 'Finished · the GSO is checking',
@@ -369,10 +328,6 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
 
     return MCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (linked) ...[
-          const Meta('PROGRESS OF THE REPAIR', weight: FontWeight.w700),
-          const SizedBox(height: 10),
-        ],
         Row(children: [
           tech != null
               ? Avatar(tech, size: 44)
@@ -438,10 +393,6 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
             ],
           ]);
         }),
-        if (linked) ...[
-          const SizedBox(height: 12),
-          const Meta("You'll be notified as the repair moves along."),
-        ],
       ]),
     );
   }
@@ -513,11 +464,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       Color dot;
       String? text = remarks;
       final said = remarks ?? '';
-      if (said.startsWith('Linked to an earlier report')) {
-        title = 'Linked to an earlier report';
-        dot = c.blu;
-        text = "The GSO found it's the same problem as an earlier report.";
-      } else if (said.startsWith('Job Order Form') && said.contains(' approved')) {
+      if (said.startsWith('Job Order Form') && said.contains(' approved')) {
         title = 'Request accepted';
         dot = c.acf;
         text = 'The GSO accepted your Job Order Form.';

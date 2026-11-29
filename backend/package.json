@@ -30,7 +30,6 @@
     "db:phase5": "prisma db execute --file prisma/sql/004_phase5_priority_duplicates.sql --schema prisma/schema.prisma",
     "priority:backfill": "ts-node scripts/backfill-priority.ts",
     "db:merge-duplicates": "prisma db execute --file prisma/sql/005_merge_duplicate_job_orders.sql --schema prisma/schema.prisma",
-    "duplicates:reconcile": "ts-node scripts/reconcile-duplicates.ts",
     "reports:clear": "ts-node scripts/clear-reports.ts",
     "categories:update": "ts-node scripts/update-categories.ts",
     "scenarios": "node scripts/scenarios.mjs",

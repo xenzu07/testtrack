@@ -17,7 +17,7 @@ import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
-import { ReportsService } from './reports.service';
+import { ReportsService, SIMILAR_ONGOING } from './reports.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
 import { RouteReportDto } from './dto/route-report.dto';
@@ -49,6 +49,18 @@ export class ReportsController {
       throw new BadRequestException('A photo is required to submit a report');
     }
     return this.reports.create(req.user.userId, dto, file);
+  }
+
+  // before sending: is the same kind of problem in this room already being
+  // handled? (the phone asks right after the problem is chosen)
+  @Roles(Role.REPORTER)
+  @Get('similar')
+  async similar(
+    @Query('locationId', ParseUUIDPipe) locationId: string,
+    @Query('categoryId', ParseUUIDPipe) categoryId: string,
+  ) {
+    const exists = await this.reports.similarOngoing(locationId, categoryId);
+    return { exists, message: exists ? SIMILAR_ONGOING : null };
   }
 
   @Roles(Role.REPORTER)

@@ -1,6 +1,6 @@
 // End-to-end scenarios against a running FACILITRACK API (no extra packages):
 // a reporter files reports, the coordinator triages them, technicians work
-// them, with returned forms, duplicates, declines, delays, rework, the job
+// them, with returned forms, repeat reports refused, declines, delays, rework, the job
 // limit and permission checks. Uses the seeded test accounts, so run it
 // against a development database only; it leaves its reports behind
 // (clear them with `npm run reports:clear -- --confirm`).
@@ -50,20 +50,7 @@ async function call(token, method, path, body, multipart) {
 
 const tokens = {};
 const ids = {};
-// the duplicate check comes before accepting a request: clear any open
-// suggestion (Not a duplicate), then accept
-async function notDuplicate(token, reportId) {
-  const d = await call(token, 'GET', `/reports/${reportId}/duplicates`);
-  for (const f of d.data?.possibleOriginals ?? []) {
-    if (f.status === 'OPEN') await call(token, 'POST', `/reports/${reportId}/duplicates/${f.id}`, { decision: 'dismiss' });
-  }
-}
-async function approveForm(token, formId, reportId) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await notDuplicate(token, reportId);
-    const a = await call(token, 'POST', `/job-order-forms/${formId}/approve`, {});
-    if (a.status !== 409 || !/duplicate/.test(JSON.stringify(a.data))) return a;
-  }
+async function approveForm(token, formId) {
   return call(token, 'POST', `/job-order-forms/${formId}/approve`, {});
 }
 async function login(email) {
@@ -89,9 +76,24 @@ async function main() {
   const cat = (name) => opts.categories.find((c) => c.name === name);
   const leak = cat('Plumbing (Leaks, Toilets, Drains)');
   const lighting = cat('Electrical (Lights, Outlets, Wiring)');
-  const [loc1, loc2] = opts.locations;
-  // a fresh room each run, so reports left from earlier runs don't match
-  const loc3 = opts.locations[10 + Math.floor(Math.random() * (opts.locations.length - 10))];
+  // rooms where that kind of problem has no open report (one report per
+  // problem: reports left from earlier runs would refuse a new one)
+  const taken = new Set();
+  async function freeRoom(category) {
+    const shuffled = [...opts.locations].sort(() => Math.random() - 0.5);
+    for (const l of shuffled) {
+      if (taken.has(`${l.id}/${category.id}`)) continue;
+      const q = await call(student, 'GET', `/reports/similar?locationId=${l.id}&categoryId=${category.id}`);
+      if (q.data && q.data.exists === false) {
+        taken.add(`${l.id}/${category.id}`);
+        return l;
+      }
+    }
+    throw new Error(`no free room for ${category.name}: clear old reports first`);
+  }
+  const loc1 = await freeRoom(leak);
+  const loc2 = await freeRoom(lighting);
+  const loc3 = await freeRoom(leak);
   check('options: categories and locations', leak && lighting && loc1 && loc2, JSON.stringify(Object.keys(opts)));
 
   async function report(token, category, loc, description, extra = {}) {
@@ -150,7 +152,7 @@ async function main() {
 
   const tooEarly = await call(coord, 'POST', '/job-orders', { reportId: R1 });
   check('S1 job order refused before the request is accepted', tooEarly.status === 400, msg(tooEarly));
-  const approve = await approveForm(coord, F1, R1);
+  const approve = await approveForm(coord, F1);
   check('S1 coordinator accepts the request', approve.status === 200, msg(approve));
 
   const techs = await call(coord, 'GET', `/job-orders/technicians?tradeUnitId=${leak.defaultTradeUnit.id}`);
@@ -218,14 +220,13 @@ async function main() {
   const R2 = r2.data.id;
   const f2 = await signForm(faculty, R2);
   await call(coord, 'PATCH', `/reports/${R2}/review`);
-  await notDuplicate(coord, R2);
   const ret = await call(coord, 'POST', `/job-order-forms/${f2.data.id}/return`, { reason: 'Please add the exact room number.' });
   check('S2 form returned for revision', ret.status === 200, msg(ret));
   const retJob = await call(coord, 'POST', '/job-orders', { reportId: R2 });
   check('S2 job order refused while the form is returned', retJob.status === 400, msg(retJob));
   const resign = await signForm(faculty, R2, 'Please fix the flickering hallway lights near room 204.');
   check('S2 reporter signs the revised form', resign.status === 201 && resign.data.revision === 2, msg(resign));
-  const approve2 = await approveForm(coord, resign.data.id, R2);
+  const approve2 = await approveForm(coord, resign.data.id);
   check('S2 revised form accepted', approve2.status === 200, msg(approve2));
 
   /* ------------------------------------------------ S3: decline and reassign */
@@ -257,90 +258,27 @@ async function main() {
   }
   check('S3 new technician accepts', acc3.status === 200 || acc3.status === 201, msg(acc3));
 
-  /* ------------------------------------------------ S4: duplicate, Same problem */
+  /* ------------------------------------------------ S4: one report per problem */
   const r3 = await report(student, leak, loc3, 'The faucet in the wash area is leaking a lot of water.');
   const R3 = r3.data.id;
-  await signForm(student, R3);
-  await new Promise((r) => setTimeout(r, 1500)); // duplicate detection runs after saving
+  check('S4 first report of the leak is accepted', r3.status === 201, msg(r3));
+  const similar = await call(faculty, 'GET', `/reports/similar?locationId=${loc3.id}&categoryId=${leak.id}`);
+  check('S4 the app can ask before sending: a similar report exists', similar.data?.exists === true && /already being processed/.test(similar.data?.message ?? ''), msg(similar));
+  // another reporter, same building, floor, room and kind of problem
   const r4 = await report(faculty, leak, loc3, 'Faucet in the wash area is leaking water onto the floor.');
-  const R4 = r4.data.id;
-  await signForm(faculty, R4);
-  await new Promise((r) => setTimeout(r, 2500));
-  const dups = await call(coord, 'GET', `/reports/${R4}/duplicates`);
-  // the earliest strong match in the same room (R3, or an older one left from earlier test runs)
-  const flag = dups.data?.possibleOriginals?.find(
-    (f) => f.status === 'OPEN' && f.candidate.location.id === loc3.id && f.candidate.category.id === leak.id && f.score >= 55,
-  );
-  const MAIN = flag?.candidate.id ?? R3;
-  check('S4 the later report is flagged against the earlier one', Boolean(flag),
-    `R3=${R3} loc3=${loc3.building}/${loc3.room} flags=` + JSON.stringify((dups.data?.possibleOriginals ?? []).map((f) => [f.candidate.id, f.candidate.category.name, f.candidate.location.room, f.candidate.status, f.score, f.status])));
-  check('S4 the flag names the earlier reporter (coordinator view)', Boolean(flag?.candidate?.reporter?.fullName), JSON.stringify(flag?.candidate?.reporter));
-  if (flag) {
-    const same = await call(coord, 'POST', `/reports/${R4}/duplicates/${flag.id}`, { decision: 'confirm' });
-    check('S4 Same problem links the report', same.status === 200 || same.status === 201, msg(same));
-    const linked = await getReport(faculty, R4);
-    check('S4 the later report is closed and linked to the earlier one', linked.status === 'CLOSED' && linked.duplicateOfId === MAIN, `${linked.status} ${linked.duplicateOfId}`);
-    check('S4 the later reporter cannot see who reported first', linked.duplicateOf && !('reporter' in linked.duplicateOf), JSON.stringify(linked.duplicateOf));
-    check('S4 the link entry names no reporter', !JSON.stringify(linked.logs).includes(flag.candidate.reporter.fullName));
-    const main = await getReport(coord, MAIN);
-    check('S4 the earlier report is unchanged', main.status === 'UNDER_REVIEW' || main.status === 'SUBMITTED', main.status);
-    const linkedJob = await call(coord, 'POST', '/job-orders', { reportId: R4 });
-    check('S4 no job order for the linked report', linkedJob.status === 400, msg(linkedJob));
-    const linkedRate = await call(faculty, 'POST', `/reports/${R4}/feedback`, { rating: 5 });
-    check('S4 a linked report cannot be rated', linkedRate.status === 400, msg(linkedRate));
-    const pri = await call(coord, 'POST', `/reports/${R4}/priority`, { action: 'adjust', priority: 'P1', reason: 'Urgent leak' });
-    check('S4 a linked report\'s priority cannot be changed', pri.status === 400, msg(pri));
-    const listed = await call(coord, 'GET', '/reports');
-    check('S4 linked report left out of the coordinator list', !listed.data.some((r) => r.id === R4), msg(listed));
-    const q2 = await call(coord, 'GET', '/routing/queue');
-    check('S4 linked report left out of Pending Reports', !q2.data.items.some((i) => i.id === R4) && q2.data.linkedDuplicatesWaiting >= 0, msg(q2));
-    const facultyMine = await call(faculty, 'GET', '/reports/mine');
-    check('S4 the later reporter still sees their report', facultyMine.data.some((r) => r.id === R4));
+  check('S4 a repeat by another reporter is refused', r4.status === 409, msg(r4));
+  check('S4 the refusal says why', /A similar report is already being processed/.test(JSON.stringify(r4.data)), msg(r4));
+  const again = await report(student, leak, loc3, 'Still leaking in the wash area, please check again.');
+  check('S4 a repeat by the same reporter is refused too', again.status === 409, msg(again));
+  const other = await report(faculty, lighting, loc3, 'The lights in this room do not turn on at all.');
+  check('S4 a different problem in the same room is accepted', other.status === 201, msg(other));
+  const R4 = other.data?.id;
+  await signForm(student, R3);
+  if (R4) await signForm(faculty, R4);
 
-    // the earlier report goes ahead; the linked reporter hears about it
-    const fR3 = (await getReport(coord, MAIN)).jobOrderForm;
-    if (fR3 && fR3.status !== 'APPROVED') await approveForm(coord, fR3.id, MAIN);
-    const newest = async () => (await call(faculty, 'GET', '/notifications?limit=1')).data.items[0]?.id ?? null;
-    const before = await newest();
-    const jo3 = await call(coord, 'POST', '/job-orders', { reportId: MAIN });
-    check('S4 the earlier report gets its job order', jo3.status === 201, msg(jo3));
-    let latest = null;
-    for (let i = 0; i < 10; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      latest = (await call(faculty, 'GET', '/notifications?limit=1')).data.items[0];
-      if (latest && latest.id !== before) break;
-    }
-    check('S4 the linked reporter is notified about the repair', latest && latest.id !== before, JSON.stringify(latest?.title));
-    check('S4 the linked report stays closed', (await getReport(faculty, R4)).status === 'CLOSED');
-
-    // unlink
-    const un = await call(coord, 'POST', `/reports/${R4}/unlink-duplicate`);
-    check('S4 unlink reopens the report as Under review', un.status === 200 || un.status === 201, msg(un));
-    const reopened = await getReport(coord, R4);
-    check('S4 unlinked report is Under review and unlinked', reopened.status === 'UNDER_REVIEW' && !reopened.duplicateOfId, `${reopened.status} ${reopened.duplicateOfId}`);
-  }
-
-  /* ------------------------------------------------ S5: duplicate, Not a duplicate */
+  /* ------------------------------------------------ S5: allowed again once handled */
   const r5 = await report(faculty, lighting, loc2, 'Hallway lights near the stairs are flickering at night too.');
-  const R5 = r5.data.id;
-  await signForm(faculty, R5);
-  await new Promise((r) => setTimeout(r, 2500));
-  const d5 = await call(coord, 'GET', `/reports/${R5}/duplicates`);
-  const flag5 = d5.data?.possibleOriginals?.find((f) => f.status === 'OPEN');
-  if (flag5) {
-    const early5 = await call(coord, 'POST', `/job-order-forms/${(await getReport(coord, R5)).jobOrderForm.id}/approve`, {});
-    check('S5 request cannot be accepted before the duplicate check', early5.status === 409, msg(early5));
-    const notDup = await call(coord, 'POST', `/reports/${R5}/duplicates/${flag5.id}`, { decision: 'dismiss' });
-    check('S5 Not a duplicate is recorded', notDup.status === 200 || notDup.status === 201, msg(notDup));
-    const after5 = await getReport(coord, R5);
-    check('S5 report continues normally', !after5.duplicateOfId && after5.status !== 'CLOSED', after5.status);
-    const fid = after5.jobOrderForm.id;
-    await call(coord, 'POST', `/job-order-forms/${fid}/approve`, {});
-    const jo5 = await call(coord, 'POST', '/job-orders', { reportId: R5 });
-    check('S5 job order created after Not a duplicate', jo5.status === 201, msg(jo5));
-  } else {
-    check('S5 a similar report was flagged', false, msg(d5));
-  }
+  check('S5 while the first lighting report is open, a repeat is refused', r5.status === 409, msg(r5));
 
   /* ------------------------------------------------ S6: the 5-job limit */
   {
@@ -351,9 +289,9 @@ async function main() {
     const room = 5 - before; // jobs left before the limit
     const made = [];
     for (let i = 0; i < room + 1; i++) {
-      const rr = await report(student, fan, opts.locations[(i + 5) % opts.locations.length], `Aircon number ${i + 1} is blowing warm air in this room.`);
+      const rr = await report(student, fan, await freeRoom(fan), `Aircon number ${i + 1} is blowing warm air in this room.`);
       const ff = await signForm(student, rr.data.id);
-      await approveForm(coord, ff.data.id, rr.data.id);
+      await approveForm(coord, ff.data.id);
       made.push(rr.data.id);
     }
     let created = 0;
