@@ -264,7 +264,7 @@ class _RepFormScreenState extends State<RepFormScreen> {
                                 icon: V2Icons.info,
                               ),
                             ])
-                          : ListView(
+                          : contentColumn(ListView(
                               physics: signing ? const NeverScrollableScrollPhysics() : null,
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                               children: [
@@ -295,7 +295,7 @@ class _RepFormScreenState extends State<RepFormScreen> {
                                   onSigning: (v) => setState(() => signing = v),
                                 ),
                               ],
-                            ),
+                            )),
             ),
           ]),
           bottomNavigationBar: loading || error != null || !canSubmit

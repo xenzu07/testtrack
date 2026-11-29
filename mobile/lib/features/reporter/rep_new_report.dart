@@ -211,10 +211,10 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                               ),
                               SizedBox(width: 40, child: Meta('${step + 1}/4', align: TextAlign.right)),
                             ]),
-                            Padding(
+                            contentWidth(Padding(
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
                               child: StepBars(total: 4, done: step + 1),
-                            ),
+                            )),
                             // keyed by step: each step opens at the top, not at the previous
                             // step's scroll position
                             Expanded(child: KeyedSubtree(key: ValueKey(step), child: [_where, _what, _impact, _sign][step]())),
@@ -353,12 +353,18 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       for (final g in _groups().entries)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (g.key.isNotEmpty) ...[Meta(g.key.toUpperCase(), weight: FontWeight.w700), const SizedBox(height: 8)],
-          LayoutBuilder(builder: (context, box) {
-            final w = (box.maxWidth - 20) / 3;
-            return Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final cat in g.value) SizedBox(width: w, child: _tile(cat)),
-            ]);
-          }),
+          // rows of three; every tile in a row as tall as the tallest
+          for (var r = 0; r < g.value.length; r += 3) ...[
+            if (r > 0) const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var k = r; k < r + 3; k++) ...[
+                  if (k > r) const SizedBox(width: 10),
+                  Expanded(child: k < g.value.length ? _tile(g.value[k]) : const SizedBox.shrink()),
+                ],
+              ]),
+            ),
+          ],
         ]),
       // what the picked category covers
       if (category?['hint'] is String) Note.text('${shortCategory(category!['name'] as String)}: ${category!['hint']}', icon: V2Icons.info),
@@ -471,7 +477,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     final c = context.v;
     final u = context.read<AuthProvider>().user;
     final type = u?.userType;
-    return ListView(
+    return contentColumn(ListView(
       physics: signing ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
@@ -502,7 +508,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
           onSigning: (v) => setState(() => signing = v),
         ),
       ],
-    );
+    ));
   }
 
   /* --------------------------------------------------------------- sent */
@@ -578,13 +584,13 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     final c = context.v;
     return Container(
       decoration: BoxDecoration(color: c.s1, border: Border(top: BorderSide(color: c.line))),
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 28 + MediaQuery.of(context).padding.bottom * 0.5),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      padding: EdgeInsets.fromLTRB(0, 12, 0, 28 + MediaQuery.of(context).padding.bottom * 0.5),
+      child: contentWidth(Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(mainAxisSize: MainAxisSize.min, children: [
         V2Button('View My Report',
             kind: BtnKind.pri, size: BtnSize.lg, block: true, onPressed: () => Navigator.pop(context, sent)),
         const SizedBox(height: 10),
         V2Button('Back to Home', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(context, true)),
-      ]),
+      ]))),
     );
   }
 }

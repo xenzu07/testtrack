@@ -1554,6 +1554,22 @@ class V2Timeline extends StatelessWidget {
 
 /* --------------------------------------------------------- mobile shell */
 
+/// Width of the content column on wide screens (tablets): bars line up with it.
+const contentMaxWidth = 560.0;
+
+/// Centres [child] in a column no wider than the page content.
+Widget contentWidth(Widget child) => Align(
+      alignment: Alignment.topCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: contentMaxWidth), child: child),
+    );
+
+/// A full-height list (or other scrolling body) at the content width, centred.
+Widget contentColumn(Widget child) => Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: contentMaxWidth), child: child),
+    );
+
 /// Screen top bar (`.m-top`).
 class MTop extends StatelessWidget {
   final List<Widget> children;
@@ -1567,7 +1583,7 @@ class MTop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     bottom: false,
-    child: Padding(
+    child: contentWidth(Padding(
       padding: padding,
       child: Row(
         children: [
@@ -1577,7 +1593,7 @@ class MTop extends StatelessWidget {
           ],
         ],
       ),
-    ),
+    )),
   );
 }
 
@@ -1651,7 +1667,7 @@ class MBody extends StatelessWidget {
     final body = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: contentMaxWidth),
         child: list,
       ),
     );
@@ -1679,19 +1695,20 @@ class StickyBar extends StatelessWidget {
         border: Border(top: BorderSide(color: c.line)),
       ),
       padding: EdgeInsets.fromLTRB(
-        20,
+        0,
         12,
-        20,
+        0,
         28 + MediaQuery.of(context).padding.bottom * 0.5,
       ),
-      child: Row(
+      // side padding inside the content width, so the buttons line up with the page
+      child: contentWidth(Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0) const SizedBox(width: 10),
             children[i],
           ],
         ],
-      ),
+      ))),
     );
   }
 }
@@ -1729,7 +1746,7 @@ class V2BottomNav extends StatelessWidget {
         8,
         20 + MediaQuery.of(context).padding.bottom * 0.5,
       ),
-      child: Row(
+      child: contentWidth(Row(
         children: [
           for (var i = 0; i < items.length; i++)
             Expanded(
@@ -1802,7 +1819,7 @@ class V2BottomNav extends StatelessWidget {
               ),
             ),
         ],
-      ),
+      )),
     );
   }
 }
