@@ -260,9 +260,6 @@ export default function OverviewPage() {
                   onClick={() => setAllUrgent((v) => !v)}
                 >
                   {allUrgent ? 'Show fewer' : `See all (${urgentOpen.length})`}
-                  <span className={`see-all-ic${allUrgent ? ' is-up' : ''}`} aria-hidden="true">
-                    ▾
-                  </span>
                 </button>
               )}
             </div>
@@ -353,15 +350,12 @@ export default function OverviewPage() {
 // how many high-priority reports the card lists before "See all"
 const URGENT_SHOWN = 6;
 
-// "See all →" in a card head: one wording everywhere, with the full meaning
+// "See all" in a card head: one wording everywhere, with the full meaning
 // for screen readers
 function SeeAll({ to, what }: { to: string; what: string }) {
   return (
     <Link to={to} className="see-all" aria-label={`See all ${what}`}>
       See all
-      <span className="see-all-ic" aria-hidden="true">
-        →
-      </span>
     </Link>
   );
 }
