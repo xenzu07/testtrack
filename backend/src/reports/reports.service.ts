@@ -9,6 +9,7 @@ import { Prisma, Role, Status, Urgency } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { reporterArchivedWhere } from '../archive/personal-archive.service';
+import { arrangeCategories } from './category-catalog';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
@@ -118,7 +119,6 @@ export class ReportsService {
     const [categories, locations] = await Promise.all([
       this.prisma.issueCategory.findMany({
         include: { defaultTradeUnit: { select: { id: true, name: true } } },
-        orderBy: { name: 'asc' },
       }),
       // retired locations stay in the database for their old reports, but
       // are not offered for new ones
@@ -133,7 +133,8 @@ export class ReportsService {
         natural(a.floor, b.floor) ||
         natural(a.room, b.room),
     );
-    return { categories, locations, urgencies: Object.values(Urgency) };
+    // grouped, in the order reporters see them ("Other" last), with what each covers
+    return { categories: arrangeCategories(categories), locations, urgencies: Object.values(Urgency) };
   }
 
   async create(

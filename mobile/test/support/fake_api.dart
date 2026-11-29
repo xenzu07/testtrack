@@ -253,7 +253,7 @@ final options = {
       'Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)',
       'Other (Not Listed)',
     ])
-      {'id': c, 'name': c, 'defaultTradeUnit': {'id': 'u1', 'name': 'Electrical'}},
+      {'id': c, 'name': c, 'group': c.startsWith('Electrical') ? 'Power & equipment' : 'Building', 'hint': 'What it covers', 'defaultTradeUnit': {'id': 'u1', 'name': 'Electrical'}},
   ],
   'locations': [longPlace, shortPlace],
 };

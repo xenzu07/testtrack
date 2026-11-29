@@ -349,13 +349,19 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   Widget _what() {
     return MBody(bottom: 24, children: [
       const H1("What's wrong?", size: 22),
-      LayoutBuilder(builder: (context, box) {
-        final w = (box.maxWidth - 20) / 3;
-        return Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final cat in categories)
-            SizedBox(width: w, child: _tile(cat)),
-        ]);
-      }),
+      // grouped as the server sends them ("Other" last), so similar problems sit together
+      for (final g in _groups().entries)
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (g.key.isNotEmpty) ...[Meta(g.key.toUpperCase(), weight: FontWeight.w700), const SizedBox(height: 8)],
+          LayoutBuilder(builder: (context, box) {
+            final w = (box.maxWidth - 20) / 3;
+            return Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final cat in g.value) SizedBox(width: w, child: _tile(cat)),
+            ]);
+          }),
+        ]),
+      // what the picked category covers
+      if (category?['hint'] is String) Note.text('${shortCategory(category!['name'] as String)}: ${category!['hint']}', icon: V2Icons.info),
       V2Field('Describe it',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             V2Input(
@@ -379,6 +385,14 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
             }),
           )),
     ]);
+  }
+
+  Map<String, List<Map<String, dynamic>>> _groups() {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final c in categories) {
+      groups.putIfAbsent('${c['group'] ?? ''}', () => []).add(c);
+    }
+    return groups;
   }
 
   Widget _tile(Map cat) {
