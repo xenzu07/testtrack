@@ -107,6 +107,12 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
         const BackTop('Archived jobs')
       else
         const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 14), children: [Expanded(child: H1('History', size: 24))]),
+      // fixed: stays in view while the list scrolls
+      if (items.isNotEmpty && !searchScrolls(context))
+        contentWidth(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: ListSearch(controller: search, hint: 'Search jobs', onChanged: () => setState(() {})),
+        )),
       // fixed: stays in view while the list scrolls (as on My Reports)
       if (!widget.archived)
         contentWidth(Padding(
@@ -120,12 +126,6 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
               (_Filter.declined, 'Declined ${items.where(_declined).length}'),
             ],
           ),
-        )),
-      // fixed: stays in view while the list scrolls
-      if (items.isNotEmpty && !searchScrolls(context))
-        contentWidth(Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: ListSearch(controller: search, hint: 'Search jobs', onChanged: () => setState(() {})),
         )),
 
       Expanded(
