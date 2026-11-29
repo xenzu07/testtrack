@@ -524,12 +524,11 @@ class _ProfileTab extends StatelessWidget {
             ]),
           ),
           CardRows([
-            row(V2Icons.user, 'Personal details',
-                trailing: u?.contactNumber != null ? Meta(u!.contactNumber!) : null,
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RepDetailsScreen()))),
             row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
           ]),
           CardRows([
+            row(V2Icons.user, 'Change personal details',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RepDetailsScreen()))),
             row(V2Icons.lock, 'Change password',
                 onTap: () => showDialog(context: context, builder: (_) => const ChangePasswordDialog())),
             row(V2Icons.devices, 'Sign out of all devices', onTap: () => _signOutEverywhere(context)),

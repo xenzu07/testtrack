@@ -133,7 +133,7 @@ class _RepDetailsScreenState extends State<RepDetailsScreen> {
             if (widget.first)
               const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 6), children: [Expanded(child: H1('Your details', size: 24))])
             else
-              const BackTop('Personal details'),
+              const BackTop('Change personal details'),
             Expanded(
               child: loading
                   ? Center(child: CircularProgressIndicator(color: c.ac))
