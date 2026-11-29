@@ -77,16 +77,18 @@ class V2Colors extends ThemeExtension<V2Colors> {
 
   static const lightTokens = V2Colors(
     dark: false,
-    bg: Color(0xFFF3F6F4),
+    // a greyer page so white boxes stand out; darker lines and text so they
+    // read well in daylight (tx3 passes 4.5:1 on both the page and a box)
+    bg: Color(0xFFE8EDEA),
     s1: Color(0xFFFFFFFF),
-    s2: Color(0xFFF4F7F5),
-    s3: Color(0xFFEEF3F0),
-    line: Color(0xFFE2E9E5),
-    line2: Color(0xFFD3DDD7),
-    tx: Color(0xFF13251B),
-    tx2: Color(0xFF4A5F53),
-    tx3: Color(0xFF7C8F84),
-    ac: Color(0xFF138A4A),
+    s2: Color(0xFFF1F5F2),
+    s3: Color(0xFFF8FAF9),
+    line: Color(0xFFD2DCD6),
+    line2: Color(0xFFBCC9C1),
+    tx: Color(0xFF0E1F16),
+    tx2: Color(0xFF34473C),
+    tx3: Color(0xFF55685D),
+    ac: Color(0xFF0F7A40),
     acf: Color(0xFF15964F),
     acs: Color.fromRGBO(21, 150, 79, 0.1),
     acl: Color.fromRGBO(21, 150, 79, 0.35),
@@ -920,6 +922,9 @@ class MCard extends StatelessWidget {
     final c = context.v;
     return Material(
       color: color ?? c.s1,
+      // light mode: a soft shadow lifts the box off the page
+      elevation: c.dark ? 0 : 1,
+      shadowColor: const Color(0x33183A28),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: borderColor ?? c.line),
