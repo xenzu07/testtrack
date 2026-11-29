@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/realtime.dart';
-import '../reporter/rep_common.dart' show OptGrid;
 import 'v2.dart';
 
 /// True when [job] was offered to this technician and still needs an answer.
@@ -322,12 +321,9 @@ class _TechJobScreenState extends State<TechJobScreen> {
       final ok = chip == 'Other' ? details.text.trim().length >= 3 : true;
       return [
         const SheetHead("What's holding it up?", 'The job pauses and the reporter is told why.'),
-        // equal buttons, two per row
-        OptGrid<String>(
-          options: [for (final r in reasons) (r, r)],
-          value: chip,
-          onChanged: (r) => setSheet(() => chip = r),
-        ),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in reasons) V2Chip(r, on: chip == r, onTap: () => setSheet(() => chip = r)),
+        ]),
         if (isMaterials)
           V2Field('Materials needed',
               child: V2Input(controller: materials, hint: 'Example: Spotlight ballast, 70W · 1 pc'))
@@ -721,7 +717,10 @@ class _TechJobScreenState extends State<TechJobScreen> {
         const SizedBox(height: 12),
         const Meta("What's holding it up", weight: FontWeight.w600),
         const SizedBox(height: 6),
-        Wrap(children: [V2Chip(chip, on: true, onTap: () {})]),
+        // the same chips as the "What's holding it up?" sheet, this job's reason highlighted
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in [...chips, 'Other']) V2Chip(r, on: r == chip, onTap: () {}),
+        ]),
         if (extra.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(extra, style: v2Text(size: 13.5, color: c.tx2)),
