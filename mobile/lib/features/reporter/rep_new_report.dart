@@ -137,9 +137,13 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   void focusDescription() {
     descFocus.requestFocus();
     reveal(descKey, alignment: 0.5);
-    Future<void>.delayed(const Duration(milliseconds: 450), () {
-      if (mounted && step == 1) reveal(descKey, alignment: 0.5);
-    });
+    // the keyboard slides up over about a third of a second, and the phone
+    // then nudges the box just above it: centre it again after that
+    for (final ms in const [350, 700]) {
+      Future<void>.delayed(Duration(milliseconds: ms), () {
+        if (mounted && step == 1 && descFocus.hasFocus) reveal(descKey, alignment: 0.5);
+      });
+    }
   }
 
   void goTo(int s) {
@@ -490,7 +494,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   /* --------------------------------------------------------------- 2 what */
 
   Widget _what() {
-    return MBody(bottom: 24, children: [
+    return MBody(bottom: 24, buildAll: true, children: [
       KeyedSubtree(key: catKey, child: const H1("What's wrong?", size: 22)),
       if (tried.contains(1) && categoryId == null) problem('Tap the kind of problem below.'),
       // grouped as the server sends them ("Other" last), so similar problems sit together
@@ -590,7 +594,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
 
   Widget _impact() {
     final c = context.v;
-    return MBody(bottom: 24, children: [
+    return MBody(bottom: 24, buildAll: true, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const H1('How serious is it?', size: 22),
         const SizedBox(height: 4),

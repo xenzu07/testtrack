@@ -1673,12 +1673,16 @@ class MBody extends StatelessWidget {
   final double bottom;
   final double top;
   final Future<void> Function()? onRefresh;
+  /// build every part, also those below the fold, so the screen can move to
+  /// one or put the cursor in it (a guided form)
+  final bool buildAll;
   const MBody({
     super.key,
     required this.children,
     this.bottom = 110,
     this.top = 0,
     this.onRefresh,
+    this.buildAll = false,
   });
 
   @override
@@ -1686,6 +1690,7 @@ class MBody extends StatelessWidget {
     final list = ListView(
       padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
       physics: const AlwaysScrollableScrollPhysics(),
+      cacheExtent: buildAll ? 100000 : null,
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) const SizedBox(height: 16),

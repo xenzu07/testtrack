@@ -408,6 +408,14 @@ void main() {
         await _tap(t, find.text('Next'));
         expect(find.text('Tap the kind of problem below.'), findsOneWidget);
         await _tap(t, find.text('Electrical'));
+        // without scrolling: the cursor is in "Describe it", in the middle of the screen
+        for (var i = 0; i < 16; i++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        final box = find.byType(TextField).first;
+        expect(t.widget<TextField>(box).focusNode?.hasFocus, isTrue);
+        final y = t.getCenter(box).dy / (t.view.physicalSize.height / t.view.devicePixelRatio);
+        expect(y, inInclusiveRange(0.25, 0.75));
         await _reveal(t, find.byType(TextField));
         await t.enterText(find.byType(TextField).first, 'Sparks');
         await _settle(t);
