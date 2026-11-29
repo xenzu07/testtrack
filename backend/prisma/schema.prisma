@@ -29,6 +29,7 @@ model User {
   assignmentsMade     JobAssignment[]      @relation("AssignmentAssigner")
   priorityAdjustments PriorityAdjustment[]
   reportsReviewed     Report[]             @relation("ReportReviewer")
+  reportsArchived     Report[]             @relation("ReportArchiver")
   duplicateDecisions  DuplicateFlag[]      @relation("DuplicateReviewer")
   formsRequested      JobOrderForm[]       @relation("FormRequester")
   formsReceived       JobOrderForm[]       @relation("FormReceiver")
@@ -152,9 +153,17 @@ model Report {
   // the reporter's signed Job Order Form for this report (one per report)
   jobOrderForm        JobOrderForm?
   priorityAdjustments PriorityAdjustment[]
+  // ---- archive: finished reports leave the everyday lists (see src/archive).
+  // Set by a coordinator (archivedById) or automatically some days after
+  // closing (archivedById empty). unarchivedAt restarts that countdown.
+  archivedAt          DateTime?
+  archivedById        String?
+  archivedBy          User?                @relation("ReportArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  unarchivedAt        DateTime?
 
   @@index([priority])
   @@index([needsReview])
+  @@index([archivedAt])
 }
 
 model ReportPhoto {

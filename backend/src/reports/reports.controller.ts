@@ -53,8 +53,8 @@ export class ReportsController {
 
   @Roles(Role.REPORTER)
   @Get('mine')
-  mine(@Req() req: any) {
-    return this.reports.findMine(req.user.userId);
+  mine(@Req() req: any, @Query('archived') archived?: string) {
+    return this.reports.findMine(req.user.userId, archived === 'true');
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)

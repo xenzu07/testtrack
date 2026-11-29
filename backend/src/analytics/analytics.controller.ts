@@ -25,8 +25,18 @@ export class AnalyticsController {
 
   @Roles(Role.TECHNICIAN)
   @Get('me')
-  me(@Req() req: any, @Query() q: RangeQueryDto) {
-    return this.analytics.technicianStats(req.user.userId, q, req.user);
+  me(
+    @Req() req: any,
+    @Query() q: RangeQueryDto,
+    @Query('archived') archived?: string,
+  ) {
+    // the technician's History hides archived jobs unless asked for them
+    return this.analytics.technicianStats(
+      req.user.userId,
+      q,
+      req.user,
+      archived === 'true',
+    );
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)

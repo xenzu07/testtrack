@@ -33,6 +33,7 @@ import type {
 } from '../types';
 import { useRealtime } from '../socket';
 import { DuplicatesPanel, PriorityPanel, RecommendationBox } from './report-triage';
+import { ArchiveIcon, useArchiveInfo } from '../archive';
 
 // timeline dot colour per status (matches the status labels)
 const STATUS_DOT: Record<string, string> = {
@@ -159,6 +160,7 @@ export default function ReportDetailPage() {
         <div className="head-badges">
           <StatusBadge status={report.status} />
           {report.duplicateOfId && <Flag kind="info">Duplicate</Flag>}
+          {report.archivedAt && <span className="badge f-ARCHIVED">Archived</span>}
           {job && hasJob && isOverdue(job) && <Flag kind="danger">Overdue</Flag>}
           <PriorityBadge priority={report.priority} />
         </div>
@@ -335,7 +337,7 @@ function StagePanel({
     case 'COMPLETED':
       return <VerifyStage report={report} job={job} onDone={onDone} />;
     case 'CLOSED':
-      return <ClosedStage report={report} job={job} />;
+      return <ClosedStage report={report} job={job} onDone={onDone} />;
     default:
       return (
         <Stage label="Job order" title={`Job order ${job.jobOrderNo}`} tag={<Flag kind="danger">Cancelled</Flag>}>
@@ -976,7 +978,7 @@ function splitComment(comment: string | null): { tags: string[]; text: string } 
   return { tags: [], text: comment };
 }
 
-function ClosedStage({ report, job }: { report: Report; job: JobOrder }) {
+function ClosedStage({ report, job, onDone }: { report: Report; job: JobOrder; onDone: () => void }) {
   const fb = report.feedback;
   const { tags, text } = splitComment(fb?.comment ?? null);
   return (
@@ -1027,7 +1029,62 @@ function ClosedStage({ report, job }: { report: Report; job: JobOrder }) {
           <PdfButton job={job} primary label="Download sign-off (PDF)" />
         </div>
       </Stage>
+      <ArchiveStage report={report} onDone={onDone} />
     </>
+  );
+}
+
+// Finished work leaves the everyday lists: archived automatically some days
+// after closing, or now with the button; restoring brings it back.
+function ArchiveStage({ report, onDone }: { report: Report; onDone: () => void }) {
+  const { info } = useArchiveInfo();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const days = info?.autoAfterDays ?? 0;
+
+  async function change(archive: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (archive) await api.post(`/archive/reports/${report.id}`);
+      else await api.delete(`/archive/reports/${report.id}`);
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  }
+
+
+  return report.archivedAt ? (
+    <Stage
+      label="Archive"
+      tag={<span className="badge f-ARCHIVED">Archived</span>}
+      title="In the archive"
+      lead={`Archived ${formatDateTime(report.archivedAt)}${report.archivedBy ? ` by ${report.archivedBy.fullName}` : ' automatically'}. It is hidden from the job order and form lists and from the reporter's and technician's lists, and still counts in Analytics.`}
+    >
+      <div className="btn-row">
+        <button type="button" className="btn" disabled={busy} onClick={() => void change(false)}>
+          {busy ? 'Restoring...' : 'Restore to lists'}
+        </button>
+      </div>
+      {days > 0 && <p className="muted small" style={{ margin: '10px 0 0' }}>Restored reports are archived again {days} days later.</p>}
+      {error && <p className="error-text">{error}</p>}
+    </Stage>
+  ) : (
+    <Stage
+      label="Archive"
+      title="Move to the archive"
+      lead={`${days > 0 ? `This report is archived automatically ${days} days after closing. ` : ''}Archive it now to take it out of the lists; it stays in Analytics and can be restored any time. Reports linked to it as duplicates go with it.`}
+    >
+      <div className="btn-row">
+        <button type="button" className="btn" disabled={busy} onClick={() => void change(true)}>
+          <ArchiveIcon />
+          {busy ? 'Archiving...' : 'Archive now'}
+        </button>
+      </div>
+      {error && <p className="error-text">{error}</p>}
+    </Stage>
   );
 }
 

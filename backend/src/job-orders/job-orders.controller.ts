@@ -55,8 +55,8 @@ export class JobOrdersController {
 
   @Roles(Role.TECHNICIAN)
   @Get('assigned')
-  assigned(@Req() req: any) {
-    return this.jobs.findAssigned(req.user.userId);
+  assigned(@Req() req: any, @Query('archived') archived?: string) {
+    return this.jobs.findAssigned(req.user.userId, archived === 'true');
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)
@@ -64,8 +64,9 @@ export class JobOrdersController {
   list(
     @Query('status', new ParseEnumPipe(Status, { optional: true }))
     status?: Status,
+    @Query('archived') archived?: string,
   ) {
-    return this.jobs.findAll(status);
+    return this.jobs.findAll(status, archived === 'true');
   }
 
   @Get(':id')

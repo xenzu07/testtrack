@@ -362,7 +362,11 @@ export async function unlinkReport(tx: Tx, copyId: string, userId: string) {
     status = Status.UNDER_REVIEW;
     remark = 'Unlinked from the other report; it will get its own job order';
   }
-  await tx.report.update({ where: { id: copyId }, data: { status } });
+  // reopened: back in the lists even if it had been archived
+  await tx.report.update({
+    where: { id: copyId },
+    data: { status, archivedAt: null, archivedById: null },
+  });
   await tx.statusLog.create({
     data: {
       reportId: copyId,

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma, Role, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { archivedWhere } from '../archive/archive.service';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { TechniciansService, jobLimitError } from '../technicians/technicians.service';
 import { syncLinkedCopies } from '../duplicates/report-links';
@@ -285,18 +286,26 @@ export class JobOrdersService {
   // coordinators/admins only (see controller). A job order cancelled because
   // its report was the same problem as another is left out: the work
   // continues under the kept job order, which is listed.
-  findAll(status?: Status) {
+  // Archived reports' job orders are left out, or listed alone with archived.
+  findAll(status?: Status, archived = false) {
     return this.prisma.jobOrder.findMany({
-      where: status ? { status } : { status: { not: Status.CANCELLED } },
+      where: {
+        ...(status ? { status } : { status: { not: Status.CANCELLED } }),
+        report: archivedWhere(archived),
+      },
       include: { ...jobInclude, assignments: assignmentHistory },
       orderBy: { createdAt: 'desc' },
     });
   }
 
   // cancelled duplicates are left out, as in findAll
-  findAssigned(technicianId: string) {
+  findAssigned(technicianId: string, archived = false) {
     return this.prisma.jobOrder.findMany({
-      where: { technicianId, status: { not: Status.CANCELLED } },
+      where: {
+        technicianId,
+        status: { not: Status.CANCELLED },
+        report: archivedWhere(archived),
+      },
       include: jobInclude,
       orderBy: { createdAt: 'desc' },
     });

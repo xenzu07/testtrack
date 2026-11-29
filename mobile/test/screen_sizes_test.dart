@@ -16,6 +16,8 @@ import 'package:facilitrack_mobile/features/auth/auth_provider.dart';
 import 'package:facilitrack_mobile/features/auth/login_screen.dart';
 import 'package:facilitrack_mobile/features/notifications/notifications.dart';
 import 'package:facilitrack_mobile/features/forms/signature_pad.dart';
+import 'package:facilitrack_mobile/features/reporter/rep_archived.dart';
+import 'package:facilitrack_mobile/features/tech/tech_history.dart';
 import 'package:facilitrack_mobile/features/reporter/rep_form.dart';
 import 'package:facilitrack_mobile/features/reporter/rep_home.dart';
 import 'package:facilitrack_mobile/features/reporter/rep_new_report.dart';
@@ -242,6 +244,17 @@ void main() {
       await checkScreen(t, 'Notifications', () => const TechNotificationsScreen());
     });
 
+    testWidgets('Archived jobs (asks the server for the archive)', (t) async {
+      final asked = <String>[];
+      fakeServer.respond = (o) {
+        if (o.path == '/analytics/me') asked.add('${o.queryParameters['archived']}');
+        return null;
+      };
+      await checkScreen(t, 'Archived jobs', () => const TechArchivedScreen());
+      expect(asked, isNotEmpty);
+      expect(asked.toSet(), {'true'});
+    });
+
     testWidgets('Skills setup and its results', (t) async {
       fakeServer.respond = (o) => o.method == 'POST' && o.path == '/technicians/survey'
           ? {
@@ -310,6 +323,16 @@ void main() {
         await _tap(t, find.text('Sign and send report'));
         await _scrollAll(t);
       });
+    });
+
+    testWidgets('Archived reports (asks the server for the archive)', (t) async {
+      final asked = <String>[];
+      fakeServer.respond = (o) {
+        if (o.path == '/reports/mine') asked.add('${o.queryParameters['archived']}');
+        return null;
+      };
+      await checkScreen(t, 'Archived reports', () => const RepArchivedScreen());
+      expect(asked.toSet(), {'true'});
     });
 
     testWidgets('Report detail, being fixed', (t) async {

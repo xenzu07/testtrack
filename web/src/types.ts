@@ -203,6 +203,11 @@ export interface Report {
   reviewFlags: ReviewFlagCode[];
   needsReview: boolean;
   duplicateOfId: string | null;
+  // archive: set when the finished report left the everyday lists
+  archivedAt?: string | null;
+  unarchivedAt?: string | null;
+  // who archived it (staff only; empty when archived automatically)
+  archivedBy?: { id: string; fullName: string } | null;
   jobOrderForm?: {
     id: string;
     formNo: string;
@@ -505,4 +510,14 @@ export interface TechnicianAnalytics {
       };
     };
   }[];
+}
+
+/** GET /archive: how the archive is set up and what it holds. */
+export interface ArchiveInfo {
+  /** closed reports are archived automatically this many days after closing (0 = off) */
+  autoAfterDays: number;
+  /** closed reports still in the lists */
+  closedWaiting: number;
+  /** reports in the archive */
+  archived: number;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import 'tech_job_screen.dart';
+import '../reporter/rep_common.dart' show TextLink;
 import 'v2.dart';
 
 String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -8,7 +9,9 @@ String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.
 /// Jobs that are finished, waiting for the GSO check, declined or given to
 /// someone else, newest first and grouped by month.
 class TechHistoryTab extends StatefulWidget {
-  const TechHistoryTab({super.key});
+  /// true: the archive (finished jobs moved out of History), as its own screen
+  final bool archived;
+  const TechHistoryTab({super.key, this.archived = false});
 
   @override
   State<TechHistoryTab> createState() => _TechHistoryTabState();
@@ -38,6 +41,7 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
       final res = await ApiClient.instance.dio.get('/analytics/me', queryParameters: {
         'from': _ymd(now.subtract(const Duration(days: 365))),
         'to': _ymd(now),
+        if (widget.archived) 'archived': 'true',
       });
       final history = List<Map<String, dynamic>>.from(
           (res.data['history'] as List).map((e) => Map<String, dynamic>.from(e)));
@@ -83,11 +87,18 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
     }
 
     return Column(children: [
-      const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 14), children: [Expanded(child: H1('History', size: 24))]),
+      if (widget.archived)
+        const BackTop('Archived jobs')
+      else
+        const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 14), children: [Expanded(child: H1('History', size: 24))]),
       Expanded(
         child: MBody(
           onRefresh: load,
+          bottom: widget.archived ? 32 : 110,
           children: [
+            if (widget.archived)
+              Text('Finished jobs moved out of History. Tap one to see its details.',
+                  style: v2Text(size: 13.5, color: c.tx2)),
             Seg<_Filter>(
               selected: filter,
               onChanged: (f) => setState(() => filter = f),
@@ -104,9 +115,11 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
               V2Button('Try again', block: true, onPressed: load),
             ] else if (shown.isEmpty)
               Note.text(
-                filter == _Filter.declined
-                    ? 'Jobs you decline appear here.'
-                    : 'Finished jobs appear here once you mark them as done.',
+                widget.archived
+                    ? 'Nothing archived yet.'
+                    : filter == _Filter.declined
+                        ? 'Jobs you decline appear here.'
+                        : 'Finished jobs appear here once you mark them as done.',
                 icon: V2Icons.info,
               )
             else
@@ -114,6 +127,14 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
                 Padding(padding: const EdgeInsets.only(top: 4), child: H2(g.key)),
                 CardRows([for (final h in g.value) _row(h)]),
               ],
+            // finished jobs move to the archive some days after closing
+            if (!widget.archived && !loading && error == null)
+              Center(
+                child: TextLink('View archived jobs', onTap: () async {
+                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const TechArchivedScreen()));
+                  load();
+                }),
+              ),
           ],
         ),
       ),
@@ -166,4 +187,19 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
       ),
     );
   }
+}
+
+/// The technician's archive as its own screen.
+class TechArchivedScreen extends StatelessWidget {
+  const TechArchivedScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => V2Scope(
+        child: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: context.v.bg,
+            body: const TechHistoryTab(archived: true),
+          ),
+        ),
+      );
 }

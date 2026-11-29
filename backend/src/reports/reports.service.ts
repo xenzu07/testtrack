@@ -8,6 +8,7 @@ import {
 import { Prisma, Role, Status, Urgency } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { archivedWhere } from '../archive/archive.service';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
@@ -32,6 +33,9 @@ const INTERNAL_FIELDS = [
   'needsReview',
   'reviewedAt',
   'reviewedById',
+  // who archived it (a coordinator's name) stays with the staff
+  'archivedById',
+  'archivedBy',
 ] as const;
 
 export function forReporter<T extends object | null>(report: T): T {
@@ -53,6 +57,8 @@ const reportInclude = {
   proposedTradeUnit: true,
   photos: true,
   reporter: { select: { id: true, fullName: true, userType: true } },
+  // who archived it (removed for reporters in forReporter)
+  archivedBy: { select: { id: true, fullName: true } },
   // the assigned technician's name lets reporters see who is handling it
   jobOrder: {
     include: { technician: { select: { id: true, fullName: true } } },
@@ -343,9 +349,9 @@ export class ReportsService {
     return { changed: true };
   }
 
-  async findMine(userId: string) {
+  async findMine(userId: string, archived = false) {
     const reports = await this.prisma.report.findMany({
-      where: { reporterId: userId },
+      where: { reporterId: userId, ...archivedWhere(archived) },
       include: reportInclude,
       orderBy: { createdAt: 'desc' },
     });
@@ -365,6 +371,7 @@ export class ReportsService {
     return this.prisma.report.findMany({
       where: {
         duplicateOfId: null,
+        archivedAt: null,
         status: filters.status,
         urgency: filters.urgency,
         categoryId: filters.categoryId,

@@ -9,6 +9,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { FormStatus, JobOrderForm, Prisma, Role, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { archivedWhere } from '../archive/archive.service';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -349,9 +350,10 @@ export class FormsService {
 
   // ------------------------------------------------------------ coordinator
 
-  async list(status?: FormStatus) {
+  // forms of archived reports are left out, or listed alone with archived
+  async list(status?: FormStatus, archived = false) {
     const forms = await this.prisma.jobOrderForm.findMany({
-      where: { status },
+      where: { status, report: archivedWhere(archived) },
       include: people,
       orderBy: [{ submittedAt: 'desc' }],
     });

@@ -95,8 +95,9 @@ export class FormsController {
   list(
     @Query('status', new ParseEnumPipe(FormStatus, { optional: true }))
     status?: FormStatus,
+    @Query('archived') archived?: string,
   ) {
-    return this.forms.list(status);
+    return this.forms.list(status, archived === 'true');
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)

@@ -1528,3 +1528,16 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 td .see-all { margin: -6px -10px; }
 .item-list.is-expanded { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .table td a.see-all, .table-clickable tbody tr td a.see-all, .table-clickable tbody tr:hover td a.see-all { color: var(--accent); font-weight: 700; text-decoration: none; }
+
+/* ---------- archive ---------- */
+.archive-switch { gap: 8px; }
+.archive-switch .tab-count { margin-left: 2px; }
+.badge.f-ARCHIVED { background: var(--hover); color: var(--text-2); --dot: var(--muted); }
+.archive-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: -2px 0 14px; padding: 10px 14px;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: 13.5px;
+}
+.archive-note > svg { color: var(--muted); flex: none; }
+.archive-note-text { flex: 1 1 260px; }
+.archive-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
+.stage .btn-row .btn svg { margin-right: 2px; }

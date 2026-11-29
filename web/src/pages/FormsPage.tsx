@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
+import { ArchiveClosedNote, ArchiveSwitch, useArchiveInfo } from '../archive';
 import { PRIORITIES, PRIORITY_FROM_URGENCY, PRIORITY_LABEL, formatDateTime, timeAgo } from '../format';
 import { useRealtime } from '../socket';
 import { ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
@@ -18,6 +19,9 @@ const LABEL: Record<FormStatus, string> = {
 export default function FormsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // the archive: forms of finished reports moved out of the everyday list
+  const archived = params.get('view') === 'archived';
+  const { info: archiveInfo, reload: reloadArchive } = useArchiveInfo();
   const status = (params.get('status') ?? '') as FormStatus | '';
   const [search, setSearch] = useState(params.get('q') ?? '');
   const priority = (PRIORITIES as string[]).includes(params.get('priority') ?? '') ? (params.get('priority') as PriorityLevel) : '';
@@ -34,12 +38,14 @@ export default function FormsPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setForms((await api.get<JobOrderFormView[]>('/job-order-forms')).data);
+      setForms(
+        (await api.get<JobOrderFormView[]>('/job-order-forms', { params: archived ? { archived: 'true' } : undefined })).data,
+      );
     } catch (e) {
       setError(errorMessage(e));
     }
     setLoading(false);
-  }, []);
+  }, [archived]);
 
   useEffect(() => {
     void load();
@@ -86,21 +92,53 @@ export default function FormsPage() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Job Order Forms</h1>
-          <p className="muted subtitle">Signed requests from reporters. Receive, approve or return each one.</p>
+          <h1>{archived ? 'Archived forms' : 'Job Order Forms'}</h1>
+          <p className="muted subtitle">
+            {archived
+              ? 'Forms of finished reports, moved out of the list. Open one to see it.'
+              : 'Signed requests from reporters. Receive, approve or return each one.'}
+          </p>
         </div>
-        <RefreshButton onClick={() => void load()} loading={loading} />
+        <div className="page-actions">
+          <ArchiveSwitch
+            archived={archived}
+            count={archiveInfo?.archived}
+            onChange={(a) => {
+              setSearch('');
+              setParams(a ? { view: 'archived' } : {}, { replace: true });
+            }}
+          />
+          <RefreshButton
+            onClick={() => {
+              void load();
+              void reloadArchive();
+            }}
+            loading={loading}
+          />
+        </div>
       </div>
 
-      <FilterTabs
-        label="Status"
-        value={status}
-        onChange={(v) => setParam('status', v)}
-        items={[
-          { value: '', label: 'All', count: forms.length },
-          ...STATUSES.map((s) => ({ value: s, label: LABEL[s], count: counts[s], alert: s === 'SUBMITTED' })),
-        ]}
-      />
+      {!archived && (
+        <FilterTabs
+          label="Status"
+          value={status}
+          onChange={(v) => setParam('status', v)}
+          items={[
+            { value: '', label: 'All', count: forms.length },
+            ...STATUSES.map((s) => ({ value: s, label: LABEL[s], count: counts[s], alert: s === 'SUBMITTED' })),
+          ]}
+        />
+      )}
+      {!archived && status === 'APPROVED' && (
+        <ArchiveClosedNote
+          info={archiveInfo}
+          what="forms of closed reports"
+          onArchived={() => {
+            void load();
+            void reloadArchive();
+          }}
+        />
+      )}
 
       <div className="filters">
         <input
@@ -188,7 +226,9 @@ export default function FormsPage() {
                 <tr className="row-empty">
                   <td colSpan={7} className="muted center">
                     {forms.length === 0
-                      ? 'No Job Order Forms yet.'
+                      ? archived
+                        ? 'Nothing archived yet. Forms of closed reports arrive here automatically or when you archive them.'
+                        : 'No Job Order Forms yet.'
                       : narrowed
                         ? `No ${priority ? `${priority} ${PRIORITY_LABEL[priority]} ` : ''}forms${search.trim() ? ` match “${search.trim()}”` : ''}${status ? ` in ${LABEL[status]}` : ''}.`
                         : 'No forms with this status.'}

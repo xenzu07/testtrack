@@ -1,3 +1,4 @@
+import { ArchiveModule } from './archive/archive.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
@@ -28,6 +29,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     FormsModule,
     AnalyticsModule,
     NotificationsModule,
+    ArchiveModule,
   ],
 })
 export class AppModule {}

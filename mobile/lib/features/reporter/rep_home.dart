@@ -10,6 +10,7 @@ import '../notifications/notifications.dart';
 import '../tech/tech_job_screen.dart' show timeAgoShort;
 import '../tech/tech_notifications.dart';
 import '../tech/v2.dart';
+import 'rep_archived.dart';
 import 'rep_common.dart';
 import 'rep_form.dart';
 import 'rep_new_report.dart';
@@ -365,6 +366,14 @@ class _MyReportsTabState extends State<_MyReportsTab> {
             if (filter == _Filter.open && open == 0) Note.text('Nothing open right now.', icon: V2Icons.check),
             if (filter == _Filter.done && done.isEmpty) Note.text('Closed reports appear here.', icon: V2Icons.info),
           ],
+          // finished reports move to the archive some days after closing
+          if (!s.loading && s.error == null && filter != _Filter.open)
+            Center(
+              child: TextLink('View archived reports', onTap: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const RepArchivedScreen()));
+                s.load(silent: true);
+              }),
+            ),
         ]),
       ),
     ]);

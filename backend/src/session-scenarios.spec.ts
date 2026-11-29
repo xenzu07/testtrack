@@ -198,14 +198,19 @@ describe('lists leave out duplicates', () => {
     const prisma = { jobOrder: { findMany: jest.fn().mockResolvedValue([]) } };
     const svc = new JobOrdersService(prisma as never, {} as never, {} as never, {} as never, {} as never);
     await svc.findAll();
-    expect(prisma.jobOrder.findMany.mock.calls[0][0].where).toEqual({ status: { not: Status.CANCELLED } });
+    const active = { archivedAt: null };
+    expect(prisma.jobOrder.findMany.mock.calls[0][0].where).toEqual({ status: { not: Status.CANCELLED }, report: active });
     await svc.findAll(Status.CLOSED);
-    expect(prisma.jobOrder.findMany.mock.calls[1][0].where).toEqual({ status: Status.CLOSED });
+    expect(prisma.jobOrder.findMany.mock.calls[1][0].where).toEqual({ status: Status.CLOSED, report: active });
     await svc.findAssigned('tech1');
     expect(prisma.jobOrder.findMany.mock.calls[2][0].where).toEqual({
       technicianId: 'tech1',
       status: { not: Status.CANCELLED },
+      report: active,
     });
+    // the archive view lists only archived ones
+    await svc.findAll(undefined, true);
+    expect(prisma.jobOrder.findMany.mock.calls[3][0].where.report).toEqual({ archivedAt: { not: null } });
   });
 
   it('the coordinator report list leaves out linked copies', async () => {

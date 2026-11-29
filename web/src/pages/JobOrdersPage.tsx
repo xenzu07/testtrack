@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
+import { ArchiveClosedNote, ArchiveSwitch, useArchiveInfo } from '../archive';
 import {
   STATUSES,
   URGENCY_RANK,
@@ -44,6 +45,9 @@ export default function JobOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // the archive: finished job orders moved out of the everyday list
+  const archived = params.get('view') === 'archived';
+  const { info: archiveInfo, reload: reloadArchive } = useArchiveInfo();
   const status = (params.get('status') ?? '') as Status | '';
   const flag = (params.get('flag') ?? '') as QuickFlag;
   const unitId = params.get('unit') ?? '';
@@ -62,13 +66,13 @@ export default function JobOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<JobOrder[]>('/job-orders');
+      const res = await api.get<JobOrder[]>('/job-orders', { params: archived ? { archived: 'true' } : undefined });
       setJobs(res.data);
     } catch (e) {
       setError(errorMessage(e));
     }
     setLoading(false);
-  }, []);
+  }, [archived]);
 
   useEffect(() => {
     void load();
@@ -131,34 +135,65 @@ export default function JobOrdersPage() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Job Orders</h1>
+          <h1>{archived ? 'Archived job orders' : 'Job Orders'}</h1>
           <p className="muted subtitle">
-            {shown.length} of {jobs.length} job order{jobs.length === 1 ? '' : 's'}, overdue and
-            highest priority first
+            {archived
+              ? `${shown.length} of ${jobs.length} archived job order${jobs.length === 1 ? '' : 's'}. Open one to see it or restore it to the list.`
+              : `${shown.length} of ${jobs.length} job order${jobs.length === 1 ? '' : 's'}, overdue and highest priority first`}
           </p>
         </div>
-        <RefreshButton onClick={() => void load()} loading={loading} />
+        <div className="page-actions">
+          <ArchiveSwitch
+            archived={archived}
+            count={archiveInfo?.archived}
+            onChange={(a) => {
+              setSearch('');
+              setParams(a ? { view: 'archived' } : {}, { replace: true });
+            }}
+          />
+          <RefreshButton
+            onClick={() => {
+              void load();
+              void reloadArchive();
+            }}
+            loading={loading}
+          />
+        </div>
       </div>
 
-      <FilterTabs
-        label="Status"
-        value={status}
-        onChange={(v) => setParam('status', v)}
-        items={[
-          { value: '', label: 'All', count: jobs.length },
-          ...JOB_STATUSES.map((s) => ({ value: s, label: statusLabel(s), count: counts[s] })),
-        ]}
-      />
-      <QuickFilters
-        value={flag}
-        onChange={(v) => setParam('flag', v)}
-        items={[
-          { value: 'overdue', label: 'Overdue', count: counts.overdue },
-          { value: 'declined', label: 'Declined', count: counts.declined },
-          { value: 'unassigned', label: 'No technician', count: counts.unassigned },
-          { value: 'pending', label: 'Awaiting reply', count: counts.pending },
-        ]}
-      />
+      {!archived && (
+        <>
+          <FilterTabs
+          label="Status"
+          value={status}
+          onChange={(v) => setParam('status', v)}
+          items={[
+            { value: '', label: 'All', count: jobs.length },
+            ...JOB_STATUSES.map((s) => ({ value: s, label: statusLabel(s), count: counts[s] })),
+          ]}
+        />
+        <QuickFilters
+          value={flag}
+          onChange={(v) => setParam('flag', v)}
+          items={[
+            { value: 'overdue', label: 'Overdue', count: counts.overdue },
+            { value: 'declined', label: 'Declined', count: counts.declined },
+            { value: 'unassigned', label: 'No technician', count: counts.unassigned },
+            { value: 'pending', label: 'Awaiting reply', count: counts.pending },
+          ]}
+        />
+        </>
+      )}
+      {!archived && status === 'CLOSED' && (
+        <ArchiveClosedNote
+          info={archiveInfo}
+          what="closed job orders"
+          onArchived={() => {
+            void load();
+            void reloadArchive();
+          }}
+        />
+      )}
 
       <div className="filters">
         <input
@@ -255,7 +290,11 @@ export default function JobOrdersPage() {
               {!loading && shown.length === 0 && (
                 <tr className="row-empty">
                   <td colSpan={6} className="muted center">
-                    {jobs.length === 0 ? 'No job orders yet.' : 'No job orders match the current filters.'}
+                    {jobs.length === 0
+                      ? archived
+                        ? 'Nothing archived yet. Closed job orders arrive here automatically or when you archive them.'
+                        : 'No job orders yet.'
+                      : 'No job orders match the current filters.'}
                   </td>
                 </tr>
               )}

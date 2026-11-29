@@ -31,6 +31,7 @@ import {
 } from '@nestjs/common';
 import { AssignmentStatus, Prisma, Role, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { archivedWhere } from '../archive/archive.service';
 import { TechniciansService } from '../technicians/technicians.service';
 import {
   OverviewQueryDto,
@@ -103,10 +104,13 @@ export class AnalyticsService {
 
   // ------------------------------------------------------------ technician
 
+  // archived: for the technician's own History, hide (false) or show only
+  // (true) jobs whose report is archived; left out, everything is listed
   async technicianStats(
     technicianId: string,
     q: RangeQueryDto,
     viewer: { userId: string; role: Role },
+    archived?: boolean,
   ) {
     if (viewer.role === Role.TECHNICIAN && viewer.userId !== technicianId) {
       throw new ForbiddenException('You can only see your own performance');
@@ -142,7 +146,12 @@ export class AnalyticsService {
         _count: { _all: true },
       }),
       this.prisma.jobAssignment.findMany({
-        where: { technicianId },
+        where: {
+          technicianId,
+          ...(archived === undefined
+            ? {}
+            : { jobOrder: { report: archivedWhere(archived) } }),
+        },
         orderBy: { assignedAt: 'desc' },
         take: 50,
         select: {
