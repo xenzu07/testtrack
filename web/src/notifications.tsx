@@ -292,6 +292,9 @@ export function NotificationList({ items, compact }: { items: AppNotification[];
 }
 
 // bell with the unread count; opens the latest notifications in a panel
+// how many notifications show at first (bell menu and page), and per "Load older"
+const PAGE = 5;
+
 export function NotificationBell() {
   const { items, unread, markAllRead } = useNotifications();
   const [show, setShow] = useState(false);
@@ -335,7 +338,7 @@ export function NotificationBell() {
             )}
           </div>
           <PushPrompt />
-          <NotificationList items={items.slice(0, 8)} compact />
+          <NotificationList items={items.slice(0, PAGE)} compact />
           <Link className="bell-all" to="/notifications" onClick={() => setShow(false)}>
             See all notifications
           </Link>
@@ -348,7 +351,26 @@ export function NotificationBell() {
 export function NotificationsPage() {
   const { items, unread, hasMore, loading, error, loadMore, markAllRead } = useNotifications();
   const [onlyUnread, setOnlyUnread] = useState(false);
+  // five at a time; "Load older" shows five more (fetching older ones when needed)
+  const [visible, setVisible] = useState(PAGE);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const shown = onlyUnread ? items.filter((n) => !n.readAt) : items;
+  const canFetch = hasMore && !onlyUnread;
+  const moreToShow = shown.length > visible || canFetch;
+
+  async function showOlder() {
+    setLoadingOlder(true);
+    try {
+      if (visible + PAGE > shown.length && canFetch) await loadMore();
+    } finally {
+      setVisible((v) => v + PAGE);
+      setLoadingOlder(false);
+    }
+  }
+  const pick = (only: boolean) => {
+    setOnlyUnread(only);
+    setVisible(PAGE);
+  };
 
   return (
     <div>
@@ -364,10 +386,10 @@ export function NotificationsPage() {
         )}
       </div>
       <div className="tabs" role="tablist" aria-label="Show">
-        <button role="tab" aria-selected={!onlyUnread} className={`tab${!onlyUnread ? ' tab-active' : ''}`} onClick={() => setOnlyUnread(false)}>
+        <button role="tab" aria-selected={!onlyUnread} className={`tab${!onlyUnread ? ' tab-active' : ''}`} onClick={() => pick(false)}>
           All
         </button>
-        <button role="tab" aria-selected={onlyUnread} className={`tab${onlyUnread ? ' tab-active' : ''}`} onClick={() => setOnlyUnread(true)}>
+        <button role="tab" aria-selected={onlyUnread} className={`tab${onlyUnread ? ' tab-active' : ''}`} onClick={() => pick(true)}>
           Unread <span className={`tab-count${unread ? ' tab-count-alert' : ''}`}>{unread}</span>
         </button>
       </div>
@@ -379,14 +401,14 @@ export function NotificationsPage() {
         <>
           {shown.length > 0 && <p className="click-hint">Select a notification to open what it is about.</p>}
           <div className="card">
-            <NotificationList items={shown} />
+            <NotificationList items={shown.slice(0, visible)} />
           </div>
         </>
       )}
-      {hasMore && !onlyUnread && (
-        <div className="btn-row">
-          <button className="btn" onClick={() => void loadMore()}>
-            Load older
+      {!loading && moreToShow && (
+        <div className="btn-row notif-more">
+          <button className="btn" disabled={loadingOlder} onClick={() => void showOlder()}>
+            {loadingOlder ? 'Loading...' : 'Load older'}
           </button>
         </div>
       )}

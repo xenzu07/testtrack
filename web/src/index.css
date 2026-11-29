@@ -1541,3 +1541,5 @@ td .see-all { margin: -6px -10px; }
 .archive-note-text { flex: 1 1 260px; }
 .archive-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
 .stage .btn-row .btn svg { margin-right: 2px; }
+.notif-more { justify-content: center; }
+.bell-panel .bell-all { position: sticky; bottom: -6px; margin: 4px -6px -6px; padding: 12px; background: var(--surface); border-radius: 0 0 var(--radius) var(--radius); z-index: 1; }

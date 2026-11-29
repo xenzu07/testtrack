@@ -53,8 +53,34 @@ String _ago(String iso) {
   }
 }
 
-class TechNotificationsScreen extends StatelessWidget {
+/// How many notifications show at first, and how many more per "Load older".
+const notificationsPage = 5;
+
+class TechNotificationsScreen extends StatefulWidget {
   const TechNotificationsScreen({super.key});
+
+  @override
+  State<TechNotificationsScreen> createState() => _TechNotificationsScreenState();
+}
+
+class _TechNotificationsScreenState extends State<TechNotificationsScreen> {
+  int visible = notificationsPage;
+  bool loadingOlder = false;
+
+  // five more; older ones are fetched from the server when needed
+  Future<void> showOlder(NotificationsController n) async {
+    setState(() => loadingOlder = true);
+    try {
+      if (visible + notificationsPage > n.items.length && n.hasMore) await n.loadMore();
+    } finally {
+      if (mounted) {
+        setState(() {
+          visible += notificationsPage;
+          loadingOlder = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +100,10 @@ class TechNotificationsScreen extends StatelessWidget {
             Expanded(
               child: MBody(
                 bottom: 32,
-                onRefresh: n.load,
+                onRefresh: () async {
+                  setState(() => visible = notificationsPage);
+                  await n.load();
+                },
                 children: [
                   if (PushService.instance.state == 'denied')
                     Note.text(
@@ -87,8 +116,10 @@ class TechNotificationsScreen extends StatelessWidget {
                   else if (n.items.isEmpty)
                     Note.text('You have no notifications yet.', icon: V2Icons.info)
                   else
-                    CardRows([for (final item in n.items) _Row(item)]),
-                  if (n.hasMore) V2Button('Load older', block: true, onPressed: n.loadMore),
+                    CardRows([for (final item in n.items.take(visible)) _Row(item)]),
+                  if (n.items.length > visible || n.hasMore)
+                    V2Button(loadingOlder ? 'Loading...' : 'Load older',
+                        block: true, onPressed: loadingOlder ? null : () => showOlder(n)),
                 ],
               ),
             ),
@@ -124,10 +155,19 @@ class _Row extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
+                    flex: 3,
                     child: Text('${n['title']}', style: v2Text(size: 14.5, weight: FontWeight.w700, color: c.tx, height: 1.35)),
                   ),
                   const SizedBox(width: 8),
-                  Meta(_ago(n['createdAt'] as String)),
+                  // the time may shrink on narrow phones with large text
+                  Flexible(
+                    child: Text(_ago(n['createdAt'] as String),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: v2Text(size: 12.5, color: c.tx3)),
+                  ),
                 ]),
                 const SizedBox(height: 2),
                 Sub('${n['body']}', size: 13.5),

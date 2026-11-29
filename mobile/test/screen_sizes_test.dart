@@ -244,6 +244,34 @@ void main() {
       await checkScreen(t, 'Notifications', () => const TechNotificationsScreen());
     });
 
+    testWidgets('Notifications: five at a time, Load older shows five more', (t) async {
+      fakeServer.respond = (o) => o.path == '/notifications'
+          ? {
+              'items': [
+                for (var i = 0; i < 12; i++)
+                  {'id': 'n$i', 'kind': 'report.status', 'title': 'Update $i', 'body': 'Body $i', 'createdAt': '2026-11-2${i % 9}T08:00:00Z', 'readAt': null},
+              ],
+              'unread': 12,
+              'hasMore': false,
+            }
+          : null;
+      final counts = <int>[];
+      await checkScreen(t, 'Notifications paging', () => const TechNotificationsScreen(), act: (t) async {
+        int rows() => find.textContaining(RegExp(r'^Update \d+$')).evaluate().length;
+        await _scrollAll(t);
+        counts.add(rows());
+        await _tap(t, find.text('Load older'));
+        await _scrollAll(t);
+        counts.add(rows());
+        await _tap(t, find.text('Load older'));
+        await _scrollAll(t);
+        counts.add(rows());
+        // all twelve shown: no more button
+        expect(find.text('Load older'), findsNothing);
+      });
+      expect(counts.take(3).toList(), [5, 10, 12]);
+    });
+
     testWidgets('History: Archive all in the Closed section sends those jobs', (t) async {
       final sent = <String>[];
       fakeServer.respond = (o) {
