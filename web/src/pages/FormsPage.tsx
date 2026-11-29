@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
-import { formatDateTime, timeAgo } from '../format';
+import { PRIORITIES, PRIORITY_FROM_URGENCY, PRIORITY_LABEL, formatDateTime, timeAgo } from '../format';
 import { useRealtime } from '../socket';
 import { ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
-import type { FormStatus, JobOrderFormView } from '../types';
+import type { FormStatus, JobOrderFormView, PriorityLevel } from '../types';
 
 const STATUSES: FormStatus[] = ['SUBMITTED', 'RECEIVED', 'RETURNED', 'APPROVED'];
 const LABEL: Record<FormStatus, string> = {
@@ -20,6 +20,7 @@ export default function FormsPage() {
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? '') as FormStatus | '';
   const [search, setSearch] = useState(params.get('q') ?? '');
+  const priority = (PRIORITIES as string[]).includes(params.get('priority') ?? '') ? (params.get('priority') as PriorityLevel) : '';
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -51,8 +52,8 @@ export default function FormsPage() {
     () => Object.fromEntries(STATUSES.map((s) => [s, forms.filter((f) => f.status === s).length])) as Record<FormStatus, number>,
     [forms],
   );
-  // the tab counts always reflect the full list; search narrows the rows
-  const shown = useMemo(() => {
+  // the tab counts always reflect the full list; search and priority narrow the rows
+  const matching = useMemo(() => {
     const q = search.trim().toLowerCase();
     return forms.filter(
       (f) =>
@@ -70,6 +71,16 @@ export default function FormsPage() {
           ].some((v) => (v ?? '').toLowerCase().includes(q))),
     );
   }, [forms, status, search]);
+  // how many of the forms in view have each priority (shown in the menu)
+  const byPriority = useMemo(
+    () =>
+      Object.fromEntries(
+        PRIORITIES.map((p) => [p, matching.filter((f) => PRIORITY_FROM_URGENCY[f.urgency] === p).length]),
+      ) as Record<PriorityLevel, number>,
+    [matching],
+  );
+  const shown = priority ? matching.filter((f) => PRIORITY_FROM_URGENCY[f.urgency] === priority) : matching;
+  const narrowed = Boolean(search.trim() || priority);
 
   return (
     <div>
@@ -103,15 +114,26 @@ export default function FormsPage() {
             setParam('q', e.target.value);
           }}
         />
-        {search && (
+        <select aria-label="Priority" value={priority} onChange={(e) => setParam('priority', e.target.value)}>
+          <option value="">All priorities</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p} {PRIORITY_LABEL[p]} ({byPriority[p]})
+            </option>
+          ))}
+        </select>
+        {narrowed && (
           <button
             className="btn btn-ghost"
             onClick={() => {
               setSearch('');
-              setParam('q', '');
+              const next = new URLSearchParams(params);
+              next.delete('q');
+              next.delete('priority');
+              setParams(next, { replace: true });
             }}
           >
-            Clear search
+            Clear filters
           </button>
         )}
       </div>
@@ -167,8 +189,8 @@ export default function FormsPage() {
                   <td colSpan={7} className="muted center">
                     {forms.length === 0
                       ? 'No Job Order Forms yet.'
-                      : search.trim()
-                        ? `No forms match “${search.trim()}”${status ? ` in ${LABEL[status]}` : ''}.`
+                      : narrowed
+                        ? `No ${priority ? `${priority} ${PRIORITY_LABEL[priority]} ` : ''}forms${search.trim() ? ` match “${search.trim()}”` : ''}${status ? ` in ${LABEL[status]}` : ''}.`
                         : 'No forms with this status.'}
                   </td>
                 </tr>
