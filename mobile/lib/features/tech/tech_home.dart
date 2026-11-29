@@ -117,7 +117,7 @@ class _TechShellState extends State<TechShell> {
   }
 }
 
-class _HomeTab extends StatelessWidget {
+class _HomeTab extends StatefulWidget {
   final List<Map<String, dynamic>> jobs;
   final bool loading;
   final String? error;
@@ -132,6 +132,26 @@ class _HomeTab extends StatelessWidget {
     required this.onOpen,
     required this.onProfile,
   });
+
+  @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get jobs => widget.jobs;
+  bool get loading => widget.loading;
+  String? get error => widget.error;
+  Future<void> Function({bool silent}) get onRefresh => widget.onRefresh;
+  ValueChanged<String> get onOpen => widget.onOpen;
+  VoidCallback get onProfile => widget.onProfile;
 
   // offers first, then overdue, most urgent, nearest target date
   static int _order(Map a, Map b) {
@@ -157,6 +177,8 @@ class _HomeTab extends StatelessWidget {
     final sorted = [...jobs]..sort(_order);
     final fresh = sorted.where(awaitingMyAnswer).length;
     final active = sorted.length - fresh;
+    final q = search.text.trim();
+    final shown = sorted.where((j) => matchesSearch(j, q)).toList();
 
     return Column(children: [
       MTop(
@@ -208,8 +230,11 @@ class _HomeTab extends StatelessWidget {
               V2Button('Try again', block: true, onPressed: onRefresh),
             ] else if (sorted.isEmpty)
               Note.text('No jobs right now. New jobs from the GSO appear here.', icon: V2Icons.info)
-            else
-              for (final j in sorted) _JobCard(job: j, onOpen: () => onOpen(j['id'] as String)),
+            else ...[
+              ListSearch(controller: search, hint: 'Search my jobs', onChanged: () => setState(() {})),
+              if (shown.isEmpty) Note.text('Nothing matches "$q".', icon: V2Icons.info),
+              for (final j in shown) _JobCard(job: j, onOpen: () => onOpen(j['id'] as String)),
+            ],
           ],
         ),
       ),

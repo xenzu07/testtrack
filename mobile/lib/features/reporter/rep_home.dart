@@ -320,12 +320,20 @@ class _MyReportsTab extends StatefulWidget {
 
 class _MyReportsTabState extends State<_MyReportsTab> {
   _Filter filter = _Filter.all;
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
     final c = context.v;
-    final reports = s.reports;
+    final q = search.text.trim();
+    final reports = s.reports.where((r) => matchesSearch(r, q)).toList();
     final mine = reports.where(needsYou).toList();
     final handled = reports.where((r) => !needsYou(r) && r['status'] != 'CLOSED').toList();
     final done = reports.where((r) => !needsYou(r) && r['status'] == 'CLOSED').toList();
@@ -346,6 +354,7 @@ class _MyReportsTabState extends State<_MyReportsTab> {
           ],
         ),
       )),
+
       Expanded(
         child: MBody(onRefresh: s.load, children: [
           if (s.loading)
@@ -353,8 +362,14 @@ class _MyReportsTabState extends State<_MyReportsTab> {
           else if (s.error != null) ...[
             Note.text(s.error!, icon: V2Icons.alert),
             V2Button('Try again', block: true, onPressed: s.load),
-          ] else if (reports.isEmpty)
-            Note.text('No reports yet. Use "Report a problem" on Home to send one.', icon: V2Icons.info)
+          ] else ...[
+          // at the top of the list (scrolls away on a short screen)
+          if (s.reports.isNotEmpty)
+            ListSearch(controller: search, hint: 'Search my reports', onChanged: () => setState(() {})),
+          if (reports.isEmpty)
+            Note.text(
+                q.isNotEmpty ? 'Nothing matches "$q".' : 'No reports yet. Use "Report a problem" on Home to send one.',
+                icon: V2Icons.info)
           else ...[
             if (filter != _Filter.done && mine.isNotEmpty) ...[
               const Padding(padding: EdgeInsets.only(top: 4), child: H2('Needs you')),
@@ -380,6 +395,7 @@ class _MyReportsTabState extends State<_MyReportsTab> {
             ],
             if (filter == _Filter.open && open == 0) Note.text('Nothing open right now.', icon: V2Icons.check),
             if (filter == _Filter.done && done.isEmpty) Note.text('Closed reports appear here.', icon: V2Icons.info),
+          ],
           ],
           // with the Done section: finished reports move to the archive
           if (!s.loading && s.error == null && (filter == _Filter.done || (filter == _Filter.all && done.isNotEmpty)))

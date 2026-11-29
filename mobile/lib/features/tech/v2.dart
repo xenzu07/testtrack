@@ -303,6 +303,7 @@ class V2Icons {
   static const check = '<path d="M20 6 9 17l-5-5"/>';
   static const plus = '<path d="M12 5v14M5 12h14"/>';
   static const close = '<path d="M18 6 6 18M6 6l12 12"/>';
+  static const search = '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';
   static const drop =
       '<path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z"/>';
   static const building = '<path d="M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6"/>';
@@ -1961,6 +1962,69 @@ class SheetHead extends StatelessWidget {
 }
 
 /* ----------------------------------------------------------------- helpers */
+
+/// Search box above a list of reports or jobs, with a clear (x) button.
+class ListSearch extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final String hint;
+  const ListSearch({super.key, required this.controller, required this.onChanged, this.hint = 'Search'});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.v;
+    return V2Input(
+      controller: controller,
+      hint: hint,
+      icon: V2Icons.search,
+      onChanged: (_) => onChanged(),
+      trailing: controller.text.isEmpty
+          ? null
+          : Semantics(
+              button: true,
+              label: 'Clear search',
+              child: GestureDetector(
+                onTap: () {
+                  controller.clear();
+                  onChanged();
+                },
+                child: V2Icon(V2Icons.close, size: 17, color: c.tx3),
+              ),
+            ),
+    );
+  }
+}
+
+/// Whether a report or job matches a search: every word typed must appear in
+/// its text (category, place, description, numbers, people, status).
+bool matchesSearch(Map item, String query) {
+  final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (words.isEmpty) return true;
+  final text = StringBuffer();
+  void walk(Object? v, int depth) {
+    if (depth > 4 || v == null) return;
+    if (v is Map) {
+      v.forEach((k, x) {
+        final key = '$k';
+        // ids, times, links and pictures are not something people type
+        if (key == 'id' || key.endsWith('Id') || key.endsWith('At') || key.toLowerCase().contains('url') ||
+            key.toLowerCase().contains('photo') || key.toLowerCase().contains('signature')) {
+          return;
+        }
+        walk(x, depth + 1);
+      });
+    } else if (v is List) {
+      for (final x in v) {
+        walk(x, depth + 1);
+      }
+    } else if (v is String) {
+      text..write(v.replaceAll('_', ' ').toLowerCase())..write(' ');
+    }
+  }
+  walk(item, 0);
+  final all = text.toString();
+  return words.every(all.contains);
+}
 
 /// A short message at the bottom. Only the newest shows, it closes by itself,
 /// and on tablets it is no wider than the page content.

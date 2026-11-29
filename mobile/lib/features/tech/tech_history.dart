@@ -24,6 +24,13 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
   bool loading = true;
   String? error;
   _Filter filter = _Filter.all;
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -70,7 +77,9 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.v;
+    final q = search.text.trim();
     final shown = items
+        .where((h) => matchesSearch(h, q))
         .where((h) => switch (filter) {
               _Filter.all => true,
               _Filter.closed => _closed(h),
@@ -112,6 +121,7 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
             ],
           ),
         )),
+
       Expanded(
         child: MBody(
           onRefresh: load,
@@ -125,9 +135,16 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
             else if (error != null) ...[
               Note.text(error!, icon: V2Icons.alert),
               V2Button('Try again', block: true, onPressed: load),
-            ] else if (shown.isEmpty)
+            ] else ...[
+            // one place at the top of the list (keeps focus while typing; scrolls
+            // away on a short screen)
+            if (items.isNotEmpty)
+              ListSearch(controller: search, hint: 'Search jobs', onChanged: () => setState(() {})),
+            if (shown.isEmpty)
               Note.text(
-                widget.archived
+                q.isNotEmpty
+                    ? 'Nothing matches "$q".'
+                    : widget.archived
                     ? 'Nothing archived yet.'
                     : filter == _Filter.declined
                         ? 'Jobs you decline appear here.'
@@ -158,6 +175,7 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
                 ),
                 CardRows([for (final h in finished) _row(h)]),
               ],
+            ],
             ],
             // with the Closed section: finished jobs move to the archive
             if (!widget.archived && !loading && error == null && (filter == _Filter.closed || finished.isNotEmpty))
