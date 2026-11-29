@@ -44,7 +44,7 @@ export const CATEGORIES: CategorySpec[] = [
     group: 'Power & equipment',
     hint: 'Fire extinguishers, exit signs, emergency lights, fire alarms',
     unit: 'Electrical',
-    severity: 4,
+    severity: 3,
   },
   // ---- Water
   {
