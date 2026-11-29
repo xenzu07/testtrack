@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
-import { REVIEW_FLAG_LABEL, locationText, timeAgo } from '../format';
+import { PRIORITIES, PRIORITY_LABEL, REVIEW_FLAG_LABEL, locationText, timeAgo } from '../format';
 import { useRealtime } from '../socket';
 import { ErrorBox, RefreshButton, Flag, PriorityBadge } from '../ui';
 import type { RoutingQueue, RoutingQueueItem } from '../types';
@@ -12,6 +12,16 @@ import type { RoutingQueue, RoutingQueueItem } from '../types';
 // the coordinator accepts the reporter's signed request and assigns it.
 export default function RoutingQueuePage() {
   const [queue, setQueue] = useState<RoutingQueue | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  // P1-P4, or "none" for reports the system has not scored yet
+  const priority = params.get('priority') ?? '';
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError(null);
@@ -30,7 +40,26 @@ export default function RoutingQueuePage() {
     void load();
   });
 
-  const items = queue?.items ?? [];
+  const all = useMemo(() => queue?.items ?? [], [queue]);
+  // search first, so the priority menu can say how many of those match
+  const matching = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((r) =>
+      [
+        r.category.name,
+        locationText(r.location),
+        r.reporter.fullName,
+        r.description,
+        r.proposedTradeUnit.name,
+        r.recommendedTechnician?.fullName ?? '',
+      ].some((v) => v.toLowerCase().includes(q)),
+    );
+  }, [all, search]);
+  const countOf = (p: string) => matching.filter((r) => (r.priority ?? 'none') === p).length;
+  const items = priority ? matching.filter((r) => (r.priority ?? 'none') === priority) : matching;
+  const narrowed = Boolean(search.trim() || priority);
+  const priorityText = priority === 'none' ? 'not scored' : priority ? `${priority} ${PRIORITY_LABEL[priority as keyof typeof PRIORITY_LABEL]}` : '';
 
   return (
     <div>
@@ -53,9 +82,60 @@ export default function RoutingQueuePage() {
         </p>
       )}
 
-      {queue && items.length === 0 && (
+      {all.length > 0 && (
+        <div className="filters">
+          <input
+            className="search"
+            type="search"
+            placeholder="Search pending reports"
+            aria-label="Search issue, place, reporter, description, trade unit or technician"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setParam('q', e.target.value);
+            }}
+          />
+          <select aria-label="Priority" value={priority} onChange={(e) => setParam('priority', e.target.value)}>
+            <option value="">All priorities</option>
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {p} {PRIORITY_LABEL[p]} ({countOf(p)})
+              </option>
+            ))}
+            {(countOf('none') > 0 || priority === 'none') && <option value="none">Not scored ({countOf('none')})</option>}
+          </select>
+          {narrowed && (
+            <button
+              className="btn btn-ghost"
+              onClick={() => {
+                setSearch('');
+                const next = new URLSearchParams(params);
+                next.delete('q');
+                next.delete('priority');
+                setParams(next, { replace: true });
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+          {narrowed && (
+            <span className="muted small">
+              Showing {items.length} of {all.length}
+            </span>
+          )}
+        </div>
+      )}
+
+      {queue && all.length === 0 && (
         <div className="card">
           <p className="muted center">Nothing waiting. Every report has a job order.</p>
+        </div>
+      )}
+      {queue && all.length > 0 && items.length === 0 && (
+        <div className="card">
+          <p className="muted center">
+            No {priorityText ? `${priorityText} ` : ''}pending reports{search.trim() ? ` match “${search.trim()}”` : ''}.
+          </p>
         </div>
       )}
 
