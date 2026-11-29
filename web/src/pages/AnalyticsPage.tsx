@@ -19,6 +19,8 @@ const daysAgo = (n: number) => {
   d.setDate(d.getDate() - n);
   return iso(d);
 };
+// the period shown when none is chosen
+const DEFAULT_PRESET = '7';
 const PRESETS = [
   { id: '7', label: 'Last 7 days', from: () => daysAgo(6) },
   { id: '30', label: 'Last 30 days', from: () => daysAgo(29) },
@@ -33,7 +35,7 @@ export function PeriodFilter({
   params: URLSearchParams;
   setParams: (p: URLSearchParams) => void;
 }) {
-  const preset = params.get('period') ?? (params.get('from') ? 'custom' : '30');
+  const preset = params.get('period') ?? (params.get('from') ? 'custom' : DEFAULT_PRESET);
   const set = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
@@ -46,7 +48,7 @@ export function PeriodFilter({
         value={preset}
         onChange={(e) => {
           const p = PRESETS.find((x) => x.id === e.target.value);
-          if (p) set({ period: p.id === '30' ? null : p.id, from: null, to: null });
+          if (p) set({ period: p.id === DEFAULT_PRESET ? null : p.id, from: null, to: null });
           else set({ period: 'custom', from: params.get('from') ?? daysAgo(29), to: params.get('to') ?? iso(new Date()) });
         }}
       >
@@ -84,13 +86,13 @@ export function PeriodFilter({
 // the from/to query for the API from the URL
 export function rangeQuery(params: URLSearchParams): Record<string, string> {
   const preset = params.get('period');
-  const p = PRESETS.find((x) => x.id === preset);
+  const p = PRESETS.find((x) => x.id === (preset ?? (params.get('from') ? null : DEFAULT_PRESET)));
   if (p) return { from: p.from(), to: iso(new Date()) };
   // a link with only from/to (e.g. from the analytics page) is a custom range
   if ((preset === 'custom' || !preset) && params.get('from') && params.get('to')) {
     return { from: params.get('from')!, to: params.get('to')! };
   }
-  return {}; // server default: last 30 days
+  return { from: daysAgo(6), to: iso(new Date()) }; // last 7 days
 }
 
 /** "Nov 1, 2026 to Nov 30, 2026". */
