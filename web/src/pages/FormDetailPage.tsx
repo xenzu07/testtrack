@@ -5,6 +5,7 @@ import { api, errorMessage } from '../api';
 import { formatDateTime } from '../format';
 import { useRealtime } from '../socket';
 import { Breadcrumb, ErrorBox, Flag, FormStatusBadge, UrgencyAsPriority } from '../ui';
+import { ArchiveIcon, useArchiveInfo } from '../archive';
 import type { JobOrderFormView } from '../types';
 
 export default function FormDetailPage() {
@@ -82,6 +83,7 @@ export default function FormDetailPage() {
         </div>
         <div className="head-badges">
           <FormStatusBadge status={form.status} />
+          {form.archivedAt && <span className="badge f-ARCHIVED">Archived</span>}
         </div>
       </div>
 
@@ -237,6 +239,8 @@ export default function FormDetailPage() {
             {actionError && <p className="error-text">{actionError}</p>}
           </div>
 
+          {form.status === 'APPROVED' && <FormArchiveCard form={form} onChanged={() => void load()} />}
+
           <div className="card">
             <h2>Printable copy</h2>
             <p className="muted">The signed form with its fingerprint, ready to print for the GSO file.</p>
@@ -246,6 +250,61 @@ export default function FormDetailPage() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// An accepted form leaves the Forms list some days after acceptance, or now.
+function FormArchiveCard({ form, onChanged }: { form: JobOrderFormView; onChanged: () => void }) {
+  const { info } = useArchiveInfo();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const days = info?.formAutoAfterDays ?? 0;
+
+  async function change(archive: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (archive) await api.post(`/archive/forms/${form.id}`);
+      else await api.delete(`/archive/forms/${form.id}`);
+      onChanged();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>Archive</h2>
+        {form.archivedAt && <span className="badge f-ARCHIVED">Archived</span>}
+      </div>
+      {form.archivedAt ? (
+        <>
+          <p className="muted">
+            Archived {formatDateTime(form.archivedAt)}
+            {form.archivedBy ? ` by ${form.archivedBy.fullName}` : ' automatically'}. It is hidden from the Forms list; the
+            report and its job order are not affected.
+          </p>
+          <button type="button" className="btn" disabled={busy} onClick={() => void change(false)}>
+            {busy ? 'Restoring...' : 'Restore to list'}
+          </button>
+          {days > 0 && <p className="muted small" style={{ margin: '10px 0 0' }}>Restored forms are archived again {days} days later.</p>}
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            {days > 0 ? `Accepted forms move to the archive automatically ${days} days after acceptance. ` : ''}
+            Archive it now to take it out of the Forms list; the report and its job order are not affected.
+          </p>
+          <button type="button" className="btn" disabled={busy} onClick={() => void change(true)}>
+            <ArchiveIcon />
+            {busy ? 'Archiving...' : 'Archive now'}
+          </button>
+        </>
+      )}
+      {error && <p className="error-text">{error}</p>}
     </div>
   );
 }

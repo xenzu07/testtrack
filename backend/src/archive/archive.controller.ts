@@ -44,4 +44,22 @@ export class ArchiveController {
   restore(@Param('id', ParseUUIDPipe) id: string) {
     return this.archive.restore(id);
   }
+
+  // ---- Job Order Forms
+  @Post('forms/accepted')
+  @HttpCode(200)
+  archiveAllAccepted(@Req() req: any) {
+    return this.archive.archiveAllAccepted(req.user.userId);
+  }
+
+  @Post('forms/:id')
+  @HttpCode(200)
+  archiveForm(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.archive.archiveForm(id, req.user.userId);
+  }
+
+  @Delete('forms/:id')
+  restoreForm(@Param('id', ParseUUIDPipe) id: string) {
+    return this.archive.restoreForm(id);
+  }
 }

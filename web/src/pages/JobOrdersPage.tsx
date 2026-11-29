@@ -187,7 +187,6 @@ export default function JobOrdersPage() {
       {!archived && status === 'CLOSED' && (
         <ArchiveClosedNote
           info={archiveInfo}
-          what="closed job orders"
           onArchived={() => {
             void load();
             void reloadArchive();

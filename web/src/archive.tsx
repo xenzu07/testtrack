@@ -54,28 +54,35 @@ export function ArchiveSwitch({
   );
 }
 
-/** "Closed work is archived automatically after N days" + archive it all now. */
-export function ArchiveClosedNote({
-  info,
-  what,
+/** "... move to the archive automatically after N days" + archive them all now. */
+export function ArchiveNote({
+  text,
+  count,
+  noun,
+  endpoint,
   onArchived,
 }: {
-  info: ArchiveInfo | null;
-  /** "closed job orders", "forms of closed reports" */
-  what: string;
+  /** what happens automatically, e.g. "Accepted forms move to the archive 7 days after acceptance." */
+  text: string;
+  /** how many could be archived now */
+  count: number;
+  /** [one, many], e.g. ['accepted form', 'accepted forms'] */
+  noun: [string, string];
+  /** POST endpoint that archives them all */
+  endpoint: string;
   onArchived: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<number | null>(null);
-  if (!info) return null;
+  const word = (n: number) => (n === 1 ? noun[0] : noun[1]);
 
   async function archiveAll() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ archived: number }>('/archive/closed');
+      const res = await api.post<{ archived: number }>(endpoint);
       setDone(res.data.archived);
       setConfirming(false);
       onArchived();
@@ -85,23 +92,18 @@ export function ArchiveClosedNote({
     setBusy(false);
   }
 
-  const auto =
-    info.autoAfterDays > 0
-      ? `${what[0].toUpperCase()}${what.slice(1)} move to the archive automatically ${info.autoAfterDays} days after closing.`
-      : `${what[0].toUpperCase()}${what.slice(1)} stay here until you archive them.`;
-
   return (
     <div className="archive-note" role="status">
       <ArchiveIcon size={18} />
       <span className="archive-note-text">
-        {done !== null ? `Archived ${done} ${done === 1 ? 'report' : 'reports'}. ` : ''}
-        {auto}
+        {done !== null ? `Archived ${done} ${word(done)}. ` : ''}
+        {text}
       </span>
-      {info.closedWaiting > 0 &&
+      {count > 0 &&
         (confirming ? (
           <span className="archive-confirm">
             <span>
-              Archive all {info.closedWaiting} closed {info.closedWaiting === 1 ? 'report' : 'reports'} now?
+              Archive all {count} {word(count)} now?
             </span>
             <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void archiveAll()}>
               {busy ? 'Archiving...' : 'Archive'}
@@ -112,10 +114,46 @@ export function ArchiveClosedNote({
           </span>
         ) : (
           <button type="button" className="btn btn-small" onClick={() => setConfirming(true)}>
-            Archive all closed now ({info.closedWaiting})
+            Archive all now ({count})
           </button>
         ))}
       {error && <span className="error-text small">{error}</span>}
     </div>
+  );
+}
+
+/** Job Orders (Closed tab): closed reports archive after N days. */
+export function ArchiveClosedNote({ info, onArchived }: { info: ArchiveInfo | null; onArchived: () => void }) {
+  if (!info) return null;
+  return (
+    <ArchiveNote
+      text={
+        info.autoAfterDays > 0
+          ? `Closed job orders move to the archive automatically ${info.autoAfterDays} days after closing.`
+          : 'Closed job orders stay here until you archive them.'
+      }
+      count={info.closedWaiting}
+      noun={['closed job order', 'closed job orders']}
+      endpoint="/archive/closed"
+      onArchived={onArchived}
+    />
+  );
+}
+
+/** Job Order Forms (Accepted tab): accepted forms archive after N days. */
+export function ArchiveAcceptedNote({ info, onArchived }: { info: ArchiveInfo | null; onArchived: () => void }) {
+  if (!info) return null;
+  return (
+    <ArchiveNote
+      text={
+        info.formAutoAfterDays > 0
+          ? `Accepted forms move to the archive automatically ${info.formAutoAfterDays} days after acceptance.`
+          : 'Accepted forms stay here until you archive them.'
+      }
+      count={info.formsWaiting}
+      noun={['accepted form', 'accepted forms']}
+      endpoint="/archive/forms/accepted"
+      onArchived={onArchived}
+    />
   );
 }

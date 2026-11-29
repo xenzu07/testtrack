@@ -16,6 +16,10 @@ export type FormStatus = 'SUBMITTED' | 'RECEIVED' | 'APPROVED' | 'RETURNED';
 // a reporter's signed Job Order Form (signature only as a short-lived link)
 export interface JobOrderFormView {
   id: string;
+  // archive: set when the accepted form left the Forms list
+  archivedAt?: string | null;
+  unarchivedAt?: string | null;
+  archivedBy?: { id: string; fullName: string } | null;
   formNo: string;
   reportId: string;
   revision: number;
@@ -520,4 +524,10 @@ export interface ArchiveInfo {
   closedWaiting: number;
   /** reports in the archive */
   archived: number;
+  /** accepted forms are archived automatically this many days after acceptance (0 = off) */
+  formAutoAfterDays: number;
+  /** accepted forms still in the Forms list */
+  formsWaiting: number;
+  /** forms in the archive */
+  formsArchived: number;
 }

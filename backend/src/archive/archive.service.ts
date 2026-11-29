@@ -10,6 +10,11 @@
 //
 // Automatically: closed reports are archived ARCHIVE_AFTER_DAYS days after
 // closing (default 14; 0 turns it off). Restoring one restarts that count.
+//
+// Job Order Forms have their own archive: an accepted form is done with once
+// the job order exists, so it leaves the Forms list FORM_ARCHIVE_AFTER_DAYS
+// days after acceptance (default 7; 0 turns it off), or by hand. Archiving or
+// restoring a report does the same to its form.
 
 import {
   BadRequestException,
@@ -19,7 +24,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { Prisma, Status } from '@prisma/client';
+import { FormStatus, Prisma, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const DAY_MS = 86_400_000;
@@ -30,6 +35,13 @@ export function archiveAfterDays(): number {
   if (!raw) return 14;
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 14;
+}
+
+export function formArchiveAfterDays(): number {
+  const raw = process.env.FORM_ARCHIVE_AFTER_DAYS?.trim();
+  if (!raw) return 7;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 7;
 }
 
 /** Prisma filter for lists: archived reports only, or none of them. */
@@ -46,10 +58,13 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   constructor(private prisma: PrismaService) {}
 
   onModuleInit() {
-    if (process.env.NODE_ENV === 'test' || archiveAfterDays() === 0) return;
+    if (process.env.NODE_ENV === 'test') return;
+    if (archiveAfterDays() === 0 && formArchiveAfterDays() === 0) return;
     // shortly after start (a sleeping free server wakes up here), then hourly
-    const run = () =>
+    const run = () => {
       void this.sweep().catch((e) => this.log.warn(`Automatic archive failed: ${e}`));
+      void this.sweepForms().catch((e) => this.log.warn(`Automatic form archive failed: ${e}`));
+    };
     this.startTimer = setTimeout(run, 30_000);
     this.timer = setInterval(run, SWEEP_EVERY_MS);
     this.startTimer.unref?.();
@@ -62,14 +77,101 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   }
 
   async info() {
-    const [closedWaiting, archived] = await Promise.all([
+    const [closedWaiting, archived, formsWaiting, formsArchived] = await Promise.all([
       this.prisma.report.count({
         where: { status: Status.CLOSED, archivedAt: null, duplicateOfId: null },
       }),
       this.prisma.report.count({ where: { archivedAt: { not: null } } }),
+      this.prisma.jobOrderForm.count({
+        where: { status: FormStatus.APPROVED, archivedAt: null },
+      }),
+      this.prisma.jobOrderForm.count({ where: { archivedAt: { not: null } } }),
     ]);
-    return { autoAfterDays: archiveAfterDays(), closedWaiting, archived };
+    return {
+      autoAfterDays: archiveAfterDays(),
+      closedWaiting,
+      archived,
+      formAutoAfterDays: formArchiveAfterDays(),
+      formsWaiting,
+      formsArchived,
+    };
   }
+
+  // the forms of these reports follow them into (or out of) the archive
+  private archiveFormsOf(reportIds: string[], at: Date, userId: string | null) {
+    return this.prisma.jobOrderForm.updateMany({
+      where: { reportId: { in: reportIds }, archivedAt: null },
+      data: { archivedAt: at, archivedById: userId },
+    });
+  }
+
+  // ---------------------------------------------------------------- forms
+
+  /** Archive one accepted form. */
+  async archiveForm(id: string, userId: string) {
+    const f = await this.prisma.jobOrderForm.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!f) throw new NotFoundException('Job Order Form not found');
+    if (f.status !== FormStatus.APPROVED) {
+      throw new BadRequestException('Only accepted forms can be archived');
+    }
+    await this.prisma.jobOrderForm.updateMany({
+      where: { id, archivedAt: null },
+      data: { archivedAt: new Date(), archivedById: userId },
+    });
+    return this.formState(id);
+  }
+
+  /** Bring a form back to the Forms list. */
+  async restoreForm(id: string) {
+    const f = await this.prisma.jobOrderForm.findUnique({ where: { id }, select: { id: true } });
+    if (!f) throw new NotFoundException('Job Order Form not found');
+    await this.prisma.jobOrderForm.updateMany({
+      where: { id, archivedAt: { not: null } },
+      data: { archivedAt: null, archivedById: null, unarchivedAt: new Date() },
+    });
+    return this.formState(id);
+  }
+
+  /** Archive every accepted form now (the "Archive all accepted" button). */
+  async archiveAllAccepted(userId: string) {
+    const res = await this.prisma.jobOrderForm.updateMany({
+      where: { status: FormStatus.APPROVED, archivedAt: null },
+      data: { archivedAt: new Date(), archivedById: userId },
+    });
+    return { archived: res.count };
+  }
+
+  /** Automatic: accepted forms older than the limit (not restored within it). */
+  async sweepForms(now = new Date()) {
+    const days = formArchiveAfterDays();
+    if (days === 0) return { archived: 0 };
+    const cutoff = new Date(now.getTime() - days * DAY_MS);
+    const res = await this.prisma.jobOrderForm.updateMany({
+      where: {
+        status: FormStatus.APPROVED,
+        archivedAt: null,
+        decidedAt: { lt: cutoff },
+        OR: [{ unarchivedAt: null }, { unarchivedAt: { lt: cutoff } }],
+      },
+      data: { archivedAt: now, archivedById: null },
+    });
+    if (res.count) this.log.log(`Archived ${res.count} accepted form(s) automatically`);
+    return { archived: res.count };
+  }
+
+  private formState(id: string) {
+    return this.prisma.jobOrderForm.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        archivedAt: true,
+        unarchivedAt: true,
+        archivedBy: { select: { id: true, fullName: true } },
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- reports
 
   /** Archive one closed report (and its linked duplicates). */
   async archive(id: string, userId: string) {
@@ -96,6 +198,11 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
       where: { OR: [{ id }, { duplicateOfId: id }], archivedAt: null },
       data: { archivedAt: now, archivedById: userId },
     });
+    const group = await this.prisma.report.findMany({
+      where: { OR: [{ id }, { duplicateOfId: id }] },
+      select: { id: true },
+    });
+    await this.archiveFormsOf(group.map((g) => g.id), now, userId);
     return this.state(id);
   }
 
@@ -103,9 +210,15 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   async restore(id: string) {
     const r = await this.prisma.report.findUnique({ where: { id }, select: { id: true } });
     if (!r) throw new NotFoundException('Report not found');
+    const now = new Date();
     await this.prisma.report.updateMany({
       where: { OR: [{ id }, { duplicateOfId: id }], archivedAt: { not: null } },
-      data: { archivedAt: null, archivedById: null, unarchivedAt: new Date() },
+      data: { archivedAt: null, archivedById: null, unarchivedAt: now },
+    });
+    // their forms come back too (and wait their own days again)
+    await this.prisma.jobOrderForm.updateMany({
+      where: { report: { OR: [{ id }, { duplicateOfId: id }] }, archivedAt: { not: null } },
+      data: { archivedAt: null, archivedById: null, unarchivedAt: now },
     });
     return this.state(id);
   }
@@ -118,12 +231,17 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
     });
     const ids = mains.map((m) => m.id);
     if (ids.length === 0) return { archived: 0 };
+    const now = new Date();
     const res = await this.prisma.report.updateMany({
       where: {
         archivedAt: null,
         OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }],
       },
-      data: { archivedAt: new Date(), archivedById: userId },
+      data: { archivedAt: now, archivedById: userId },
+    });
+    await this.prisma.jobOrderForm.updateMany({
+      where: { archivedAt: null, report: { OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }] } },
+      data: { archivedAt: now, archivedById: userId },
     });
     return { archived: res.count };
   }
@@ -149,6 +267,10 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
         archivedAt: null,
         OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }],
       },
+      data: { archivedAt: now, archivedById: null },
+    });
+    await this.prisma.jobOrderForm.updateMany({
+      where: { archivedAt: null, report: { OR: [{ id: { in: ids } }, { duplicateOfId: { in: ids } }] } },
       data: { archivedAt: now, archivedById: null },
     });
     if (res.count) this.log.log(`Archived ${res.count} closed report(s) automatically`);

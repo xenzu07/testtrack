@@ -30,6 +30,7 @@ model User {
   priorityAdjustments PriorityAdjustment[]
   reportsReviewed     Report[]             @relation("ReportReviewer")
   reportsArchived     Report[]             @relation("ReportArchiver")
+  formsArchived       JobOrderForm[]       @relation("FormArchiver")
   duplicateDecisions  DuplicateFlag[]      @relation("DuplicateReviewer")
   formsRequested      JobOrderForm[]       @relation("FormRequester")
   formsReceived       JobOrderForm[]       @relation("FormReceiver")
@@ -396,9 +397,16 @@ model JobOrderForm {
   requester         User       @relation("FormRequester", fields: [requesterId], references: [id])
   receivedBy        User?      @relation("FormReceiver", fields: [receivedById], references: [id])
   decidedBy         User?      @relation("FormDecider", fields: [decidedById], references: [id])
+  // ---- archive: accepted forms leave the Forms list (see src/archive), by
+  // hand (archivedById) or automatically some days after acceptance
+  archivedAt        DateTime?
+  archivedById      String?
+  archivedBy        User?      @relation("FormArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  unarchivedAt      DateTime?
 
   @@index([status, submittedAt])
   @@index([requesterId])
+  @@index([archivedAt])
 }
 
 // Phase 8: one notification for one person. Shown in the in-app list

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
-import { ArchiveClosedNote, ArchiveSwitch, useArchiveInfo } from '../archive';
+import { ArchiveAcceptedNote, ArchiveSwitch, useArchiveInfo } from '../archive';
 import { PRIORITIES, PRIORITY_FROM_URGENCY, PRIORITY_LABEL, formatDateTime, timeAgo } from '../format';
 import { useRealtime } from '../socket';
 import { ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
@@ -12,14 +12,14 @@ const LABEL: Record<FormStatus, string> = {
   SUBMITTED: 'New',
   RECEIVED: 'Received',
   RETURNED: 'Returned',
-  APPROVED: 'Approved',
+  APPROVED: 'Accepted',
 };
 
 // Job Order Forms signed and sent by reporters, newest first.
 export default function FormsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  // the archive: forms of finished reports moved out of the everyday list
+  // the archive: accepted forms moved out of the everyday list
   const archived = params.get('view') === 'archived';
   const { info: archiveInfo, reload: reloadArchive } = useArchiveInfo();
   const status = (params.get('status') ?? '') as FormStatus | '';
@@ -95,14 +95,14 @@ export default function FormsPage() {
           <h1>{archived ? 'Archived forms' : 'Job Order Forms'}</h1>
           <p className="muted subtitle">
             {archived
-              ? 'Forms of finished reports, moved out of the list. Open one to see it.'
-              : 'Signed requests from reporters. Receive, approve or return each one.'}
+              ? 'Accepted forms moved out of the list. Open one to see it or restore it.'
+              : 'Signed requests from reporters. Receive, accept or return each one.'}
           </p>
         </div>
         <div className="page-actions">
           <ArchiveSwitch
             archived={archived}
-            count={archiveInfo?.archived}
+            count={archiveInfo?.formsArchived}
             onChange={(a) => {
               setSearch('');
               setParams(a ? { view: 'archived' } : {}, { replace: true });
@@ -130,9 +130,8 @@ export default function FormsPage() {
         />
       )}
       {!archived && status === 'APPROVED' && (
-        <ArchiveClosedNote
+        <ArchiveAcceptedNote
           info={archiveInfo}
-          what="forms of closed reports"
           onArchived={() => {
             void load();
             void reloadArchive();
@@ -227,7 +226,7 @@ export default function FormsPage() {
                   <td colSpan={7} className="muted center">
                     {forms.length === 0
                       ? archived
-                        ? 'Nothing archived yet. Forms of closed reports arrive here automatically or when you archive them.'
+                        ? 'Nothing archived yet. Accepted forms arrive here automatically or when you archive them.'
                         : 'No Job Order Forms yet.'
                       : narrowed
                         ? `No ${priority ? `${priority} ${PRIORITY_LABEL[priority]} ` : ''}forms${search.trim() ? ` match “${search.trim()}”` : ''}${status ? ` in ${LABEL[status]}` : ''}.`
