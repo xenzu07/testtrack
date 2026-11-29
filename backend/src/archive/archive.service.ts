@@ -9,7 +9,7 @@
 // main report does the same to its linked copies.
 //
 // Automatically: closed reports are archived ARCHIVE_AFTER_DAYS days after
-// closing (default 14; 0 turns it off). Restoring one restarts that count.
+// closing (default 7; 0 turns it off). Restoring one restarts that count.
 //
 // Job Order Forms have their own archive: an accepted form is done with once
 // the job order exists, so it leaves the Forms list FORM_ARCHIVE_AFTER_DAYS
@@ -33,9 +33,9 @@ const SWEEP_EVERY_MS = 60 * 60 * 1000; // hourly
 
 export function archiveAfterDays(): number {
   const raw = process.env.ARCHIVE_AFTER_DAYS?.trim();
-  if (!raw) return 14;
+  if (!raw) return 7;
   const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 14;
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 7;
 }
 
 export function formArchiveAfterDays(): number {

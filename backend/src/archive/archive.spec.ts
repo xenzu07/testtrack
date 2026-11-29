@@ -62,14 +62,14 @@ describe('archive', () => {
   });
 
   it('the automatic sweep archives what closed before the cutoff, with its duplicates', async () => {
-    process.env.ARCHIVE_AFTER_DAYS = '14';
+    delete process.env.ARCHIVE_AFTER_DAYS; // the default: 7 days
     const { svc, prisma } = make(null);
     prisma.$queryRaw.mockResolvedValue([{ id: 'old1' }, { id: 'old2' }]);
     const now = new Date('2026-12-01T00:00:00Z');
     await svc.sweep(now);
-    // the cutoff passed to the query is 14 days before now
+    // the cutoff passed to the query is 7 days before now
     const values = prisma.$queryRaw.mock.calls[0].slice(1);
-    expect(values).toContainEqual(new Date(now.getTime() - 14 * DAY));
+    expect(values).toContainEqual(new Date(now.getTime() - 7 * DAY));
     const arg = prisma.report.updateMany.mock.calls[0][0];
     expect(arg.where.OR).toEqual([{ id: { in: ['old1', 'old2'] } }, { duplicateOfId: { in: ['old1', 'old2'] } }]);
     expect(arg.data).toEqual({ archivedAt: now, archivedById: null });
@@ -81,11 +81,11 @@ describe('archive', () => {
     expect(prisma.report.updateMany).not.toHaveBeenCalled();
   });
 
-  it('ARCHIVE_AFTER_DAYS: default 14, 0 turns automatic archiving off', async () => {
+  it('ARCHIVE_AFTER_DAYS: default 7, 0 turns automatic archiving off', async () => {
     delete process.env.ARCHIVE_AFTER_DAYS;
-    expect(archiveAfterDays()).toBe(14);
+    expect(archiveAfterDays()).toBe(7);
     process.env.ARCHIVE_AFTER_DAYS = 'abc';
-    expect(archiveAfterDays()).toBe(14);
+    expect(archiveAfterDays()).toBe(7);
     process.env.ARCHIVE_AFTER_DAYS = '0';
     expect(archiveAfterDays()).toBe(0);
     const { svc, prisma } = make(null);
