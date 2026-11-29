@@ -30,6 +30,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   int step = 0;
   List<Map<String, dynamic>> locations = [];
   List<Map<String, dynamic>> categories = [];
+  // show name, department and contact on the sign step (only when not saved)
+  bool askDetails = true;
   bool loading = true;
   String? loadError;
 
@@ -71,15 +73,23 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       final res = await ApiClient.instance.dio.get('/reports/options');
       locations = List<Map<String, dynamic>>.from(res.data['locations']);
       categories = List<Map<String, dynamic>>.from(res.data['categories']);
-      // department and contact number are remembered from the last form
-      try {
-        final mine = await ApiClient.instance.dio.get('/job-order-forms/mine');
-        final last = (mine.data as List).cast<Map>().firstOrNull;
-        if (last != null) {
-          form.department.text = last['department'] as String? ?? '';
-          form.contact.text = last['contactNumber'] as String? ?? '';
-        }
-      } catch (_) {}
+      // department and contact number: the reporter's saved details, else the last form
+      final me = mounted ? context.read<AuthProvider>().user : null;
+      if (me?.department != null && me?.contactNumber != null) {
+        form.department.text = me!.department!;
+        form.contact.text = me.contactNumber!;
+      } else {
+        try {
+          final mine = await ApiClient.instance.dio.get('/job-order-forms/mine');
+          final last = (mine.data as List).cast<Map>().firstOrNull;
+          if (last != null) {
+            form.department.text = last['department'] as String? ?? '';
+            form.contact.text = last['contactNumber'] as String? ?? '';
+          }
+        } catch (_) {}
+      }
+      // asked on the form only when they could not be filled in
+      askDetails = !(form.departmentOk && form.contactOk);
     } catch (e) {
       loadError = errorMessage(e);
     }
@@ -501,6 +511,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         ),
         const SizedBox(height: 16),
         FormFields(
+          showDetails: askDetails,
           d: form,
           enabled: !sending,
           name: [u?.fullName ?? '', if (type != null && type.isNotEmpty) type[0].toUpperCase() + type.substring(1)].join(' · '),

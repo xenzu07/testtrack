@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/realtime.dart';
 import '../forms/signature_pad.dart';
+import '../auth/auth_provider.dart';
 import '../tech/v2.dart';
 import 'rep_common.dart';
 
@@ -23,7 +25,7 @@ class FormDraft {
   bool tried = false;
 
   bool get departmentOk => department.text.trim().length >= 2;
-  bool get contactOk => RegExp(r'^\+?[\d\s()-]{7,20}$').hasMatch(contact.text.trim());
+  bool get contactOk => RegExp(r'^09\d{9}$').hasMatch(contact.text.replaceAll(RegExp(r'[\s-]'), ''));
   bool get workOk => work.text.trim().length >= 10;
   bool get ok => departmentOk && contactOk && workOk && certified && signature.isUsable;
 
@@ -42,7 +44,7 @@ class FormDraft {
         data: FormData.fromMap({
           'reportId': reportId,
           'department': department.text.trim(),
-          'contactNumber': contact.text.trim(),
+          'contactNumber': contact.text.replaceAll(RegExp(r'[\s-]'), ''),
           'workRequested': work.text.trim(),
           if (schedule != null) 'preferredSchedule': schedule,
           'notes': notes,
@@ -64,6 +66,9 @@ class FormFields extends StatelessWidget {
   final String? name;
   final bool showWork;
   final bool enabled;
+  /// name, department and contact: hidden when the reporter's saved details
+  /// already fill them in
+  final bool showDetails;
   const FormFields({
     super.key,
     required this.d,
@@ -72,6 +77,7 @@ class FormFields extends StatelessWidget {
     this.name,
     this.showWork = false,
     this.enabled = true,
+    this.showDetails = true,
   });
 
   Widget _error(BuildContext context, bool show, String text) => show
@@ -82,7 +88,7 @@ class FormFields extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.v;
     final blocks = <Widget>[
-      if (name != null)
+      if (showDetails && name != null)
         V2Field('Name',
             child: Container(
               height: 42,
@@ -92,6 +98,7 @@ class FormFields extends StatelessWidget {
                   color: c.s3, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
               child: Text(name!, style: v2Text(size: 14, color: c.tx)),
             )),
+      if (showDetails)
       V2Field('Department or office',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             V2Input(
@@ -103,6 +110,7 @@ class FormFields extends StatelessWidget {
             ),
             _error(context, d.tried && !d.departmentOk, 'Department or office is required'),
           ])),
+      if (showDetails)
       V2Field('Contact number',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             V2Input(
@@ -112,7 +120,7 @@ class FormFields extends StatelessWidget {
               keyboard: TextInputType.phone,
               onChanged: (_) => onChanged(),
             ),
-            _error(context, d.tried && !d.contactOk, 'Enter a valid contact number'),
+            _error(context, d.tried && !d.contactOk, 'Contact number must start with 09 and have 11 digits'),
           ])),
       if (showWork)
         V2Field('Work requested',
@@ -176,6 +184,8 @@ class RepFormScreen extends StatefulWidget {
 
 class _RepFormScreenState extends State<RepFormScreen> {
   final d = FormDraft();
+  // show department and contact on the form (only when not saved in Profile)
+  bool askDetails = true;
   Map<String, dynamic>? data;
   bool loading = true;
   bool sending = false;
@@ -205,8 +215,11 @@ class _RepFormScreenState extends State<RepFormScreen> {
       final p = Map<String, dynamic>.from(res.data);
       final existing = p['existingForm'];
       final remembered = p['remembered'];
-      d.department.text = existing?['department'] ?? remembered?['department'] ?? '';
-      d.contact.text = existing?['contactNumber'] ?? remembered?['contactNumber'] ?? '';
+      // the reporter's saved details first (they keep them up to date in Profile)
+      final me = mounted ? context.read<AuthProvider>().user : null;
+      d.department.text = me?.department ?? existing?['department'] ?? remembered?['department'] ?? '';
+      d.contact.text = me?.contactNumber ?? existing?['contactNumber'] ?? remembered?['contactNumber'] ?? '';
+      askDetails = !(d.departmentOk && d.contactOk);
       d.work.text = existing?['workRequested'] ?? p['report']['description'] ?? '';
       final sched = existing?['preferredSchedule'] as String?;
       d.schedule = scheduleChoices.contains(sched) ? sched : null;
@@ -288,6 +301,7 @@ class _RepFormScreenState extends State<RepFormScreen> {
                                 _reportCard(p!['report'] as Map),
                                 const SizedBox(height: 16),
                                 FormFields(
+                                  showDetails: askDetails,
                                   d: d,
                                   enabled: !sending,
                                   showWork: !d.workOk,

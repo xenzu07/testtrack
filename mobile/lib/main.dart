@@ -6,6 +6,7 @@ import 'core/theme.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/placeholder_home.dart';
+import 'features/reporter/rep_details.dart';
 import 'features/reporter/rep_home.dart';
 import 'features/tech/tech_home.dart';
 import 'features/survey/skills_survey_screen.dart';
@@ -60,7 +61,10 @@ class Gate extends StatelessWidget {
 
     switch (user.role) {
       case 'REPORTER':
-        return NotificationsScope(key: ValueKey(user.id), child: const RepShell());
+        // first sign-in: department and contact number before the app
+        return user.needsDetails
+            ? const RepDetailsScreen(first: true)
+            : NotificationsScope(key: ValueKey(user.id), child: const RepShell());
       case 'TECHNICIAN':
         // first sign-in: the skills survey comes before the job list
         return user.needsSurvey

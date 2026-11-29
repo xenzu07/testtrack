@@ -115,9 +115,9 @@ export class FormsService {
       throw new NotFoundException('Report not found');
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { fullName: true, email: true, userType: true },
+      select: { fullName: true, email: true, userType: true, department: true, contactNumber: true },
     });
-    // department and contact number are remembered from the last form
+    // department and contact number: the reporter's details, else the last form
     const last = await this.prisma.jobOrderForm.findFirst({
       where: { requesterId: userId },
       orderBy: { submittedAt: 'desc' },
@@ -134,7 +134,10 @@ export class FormsService {
         description: report.description,
         createdAt: report.createdAt,
       },
-      remembered: last,
+      remembered:
+        user?.department && user.contactNumber
+          ? { department: user.department, contactNumber: user.contactNumber }
+          : last,
       existingForm: report.jobOrderForm
         ? await this.present(report.jobOrderForm, false)
         : null,

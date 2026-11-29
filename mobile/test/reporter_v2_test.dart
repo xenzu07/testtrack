@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:facilitrack_mobile/core/theme.dart';
 import 'package:facilitrack_mobile/features/reporter/rep_common.dart';
+import 'package:facilitrack_mobile/features/reporter/rep_details.dart';
 import 'package:facilitrack_mobile/features/tech/v2.dart';
 
 Future<void> pump(WidgetTester tester, Widget child) async {
@@ -42,6 +43,16 @@ void main() {
       expect(reportStatus({'status': 'CLOSED', 'reporterArchivedAt': '2026-12-01T00:00:00Z'}).text, 'Archived');
       // the GSO's archive does not change the reporter's view
       expect(reportStatus({'status': 'CLOSED', 'archivedAt': '2026-12-01T00:00:00Z'}).text, 'Closed');
+    });
+
+    test('contact number: 09 and 11 digits, explained as it is typed', () {
+      expect(contactProblem(''), isNull);
+      expect(contactProblem('09171234567'), isNull);
+      expect(contactProblem('0917 123 4567'), isNull);
+      expect(contactProblem('9171234567'), contains('start with 09'));
+      expect(contactProblem('0917123'), contains('11 digits'));
+      expect(contactProblem('091712345678'), contains('11 digits'));
+      expect(contactProblem('0917abc4567'), contains('digits only'));
     });
 
     test('priority label follows the urgency', () {

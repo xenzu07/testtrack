@@ -89,6 +89,8 @@ export class AuthService {
         email: true,
         role: true,
         userType: true,
+        department: true,
+        contactNumber: true,
         surveyCompletedAt: true,
         tradeUnit: { select: { id: true, name: true } },
         technicianRoles: {
@@ -99,6 +101,15 @@ export class AuthService {
     });
     if (!user) throw new UnauthorizedException();
     return { userId: user.id, ...user };
+  }
+
+  /** A user's own department and contact number (validated by the DTO). */
+  async updateDetails(userId: string, department: string, contactNumber: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { department, contactNumber },
+    });
+    return this.profile(userId);
   }
 
   // signed-in user changes their own password; every other session ends,

@@ -12,6 +12,7 @@ import '../tech/tech_notifications.dart';
 import '../tech/v2.dart';
 import 'rep_archived.dart';
 import 'rep_common.dart';
+import 'rep_details.dart';
 import 'rep_form.dart';
 import 'rep_new_report.dart';
 import 'rep_report_detail.dart';
@@ -480,7 +481,6 @@ class _ProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.v;
     final u = context.watch<AuthProvider>().user;
-    final unread = context.watch<NotificationsController>().unread;
     final theme = context.watch<ThemeController>();
     final type = u?.userType;
 
@@ -513,16 +513,20 @@ class _ProfileTab extends StatelessWidget {
                   ]),
                 ),
               ]),
-              if (type != null && type.isNotEmpty) ...[
+              if ((type != null && type.isNotEmpty) || u?.department != null) ...[
                 const SizedBox(height: 14),
-                V2Tag(type[0].toUpperCase() + type.substring(1).toLowerCase(), tone: TagTone.good),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  if (type != null && type.isNotEmpty)
+                    V2Tag(type[0].toUpperCase() + type.substring(1).toLowerCase(), tone: TagTone.good),
+                  if (u?.department != null) V2Tag(u!.department!),
+                ]),
               ],
             ]),
           ),
           CardRows([
-            row(V2Icons.bell, 'Notifications',
-                trailing: unread > 0 ? CountBadge(unread, hot: true) : null,
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TechNotificationsScreen()))),
+            row(V2Icons.user, 'Personal details',
+                trailing: u?.contactNumber != null ? Meta(u!.contactNumber!) : null,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RepDetailsScreen()))),
             row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
           ]),
           CardRows([

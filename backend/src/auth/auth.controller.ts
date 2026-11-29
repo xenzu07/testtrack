@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { UpdateDetailsDto } from './dto/update-details.dto';
+import { DEPARTMENTS } from '../users/departments';
 
 @Controller('auth')
 export class AuthController {
@@ -21,6 +23,20 @@ export class AuthController {
   @Get('me')
   me(@Req() req: any) {
     return this.auth.profile(req.user.userId);
+  }
+
+  // departments and offices to choose from
+  @UseGuards(JwtAuthGuard)
+  @Get('departments')
+  departments() {
+    return DEPARTMENTS;
+  }
+
+  // the signed-in user's own department and contact number
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/details')
+  updateDetails(@Req() req: any, @Body() dto: UpdateDetailsDto) {
+    return this.auth.updateDetails(req.user.userId, dto.department, dto.contactNumber);
   }
 
   @UseGuards(JwtAuthGuard)

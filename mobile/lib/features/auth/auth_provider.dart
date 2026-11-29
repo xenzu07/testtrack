@@ -22,6 +22,11 @@ class AuthUser {
   final bool surveyKnown;
   // technical roles from the survey, e.g. ['Plumbing', 'Electrical']
   final List<String> roles;
+  // reporters: their department or office and contact number (asked at first
+  // sign-in); [detailsKnown] is false until the profile has been loaded
+  final String? department;
+  final String? contactNumber;
+  final bool detailsKnown;
   AuthUser({
     required this.id,
     required this.fullName,
@@ -32,7 +37,13 @@ class AuthUser {
     this.surveyCompletedAt,
     this.surveyKnown = false,
     this.roles = const [],
+    this.department,
+    this.contactNumber,
+    this.detailsKnown = false,
   });
+
+  bool get needsDetails =>
+      role == 'REPORTER' && detailsKnown && (department == null || contactNumber == null);
 
   bool get needsSurvey =>
       role == 'TECHNICIAN' && surveyKnown && surveyCompletedAt == null;
@@ -47,6 +58,9 @@ class AuthUser {
         surveyCompletedAt: j['surveyCompletedAt'] as String?,
         surveyKnown: j.containsKey('surveyCompletedAt'),
         roles: List<String>.from(j['roles'] as List? ?? const []),
+        department: j['department'] as String?,
+        contactNumber: j['contactNumber'] as String?,
+        detailsKnown: j.containsKey('department'),
       );
 
   Map<String, dynamic> toJson() => {
@@ -58,6 +72,8 @@ class AuthUser {
         if (tradeUnitName != null) 'tradeUnitName': tradeUnitName,
         if (surveyKnown) 'surveyCompletedAt': surveyCompletedAt,
         'roles': roles,
+        if (detailsKnown) 'department': department,
+        if (detailsKnown) 'contactNumber': contactNumber,
       };
 }
 
@@ -129,6 +145,9 @@ class AuthProvider extends ChangeNotifier {
           for (final r in (p['technicianRoles'] as List? ?? const []))
             (r['tradeUnit']?['name'] ?? '') as String,
         ].where((n) => n.isNotEmpty).toList(),
+        department: p['department'] as String?,
+        contactNumber: p['contactNumber'] as String?,
+        detailsKnown: p.containsKey('department'),
       );
       await _saveUser();
       notifyListeners();

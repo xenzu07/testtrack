@@ -94,7 +94,13 @@ class _TechNotificationsScreenState extends State<TechNotificationsScreen> {
             BackTop(
               'Notifications',
               trailing: n.unread > 0
-                  ? V2Button('Mark all read', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: n.markAllRead)
+                  // at the right edge, only as wide as its text
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: IntrinsicWidth(
+                        child: V2Button('Mark all read', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: n.markAllRead),
+                      ),
+                    )
                   : null,
             ),
             Expanded(
