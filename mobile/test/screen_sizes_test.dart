@@ -414,10 +414,13 @@ void main() {
         expect(find.textContaining('at least 10 characters (6 of 10)'), findsOneWidget);
         await t.enterText(find.byType(TextField).first, 'The outlet sparks and smells burnt since this morning.');
         await _settle(t);
-        // the photo is the last thing: on to the questions by itself
+        // the photo does not move on by itself: Next does
         await _tap(t, find.text('Gallery'));
         await t.pump(const Duration(milliseconds: 500));
         await _settle(t);
+        expect(find.text('How serious is it?'), findsNothing);
+        await _scrollAll(t);
+        await _tap(t, find.text('Next'));
         expect(find.text('How serious is it?'), findsOneWidget);
         await _tap(t, find.text('Yes').first);
         await _tap(t, find.text('No').last);

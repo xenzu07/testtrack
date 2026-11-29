@@ -266,11 +266,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       photo = x;
       photoBytes = bytes;
     });
-    // the last thing on this step: on to "How serious is it?"
-    if (step == 1 && categoryId != null && descOk) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (mounted && step == 1 && stepOk) goTo(2);
-    } else if (step == 1 && !descOk) {
+    // stays on this step (Next moves on); a description still too short gets the cursor
+    if (step == 1 && !descOk) {
       setState(() => tried.add(1));
       reveal(descKey);
       descFocus.requestFocus();
