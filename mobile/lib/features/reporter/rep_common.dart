@@ -256,9 +256,13 @@ Future<void> archiveAllListed(
           style: v2Text(size: 18, weight: FontWeight.w700, color: ctx.v.tx)),
       content: Text('Everything under $section moves to your archive. You can open one there and unarchive it any time.',
           style: v2Text(color: ctx.v.tx2)),
+      // side by side: Cancel on the left, the action on the right
       actions: [
-        V2Button('Cancel', kind: BtnKind.ghost, onPressed: () => Navigator.pop(ctx, false)),
-        V2Button('Archive all', kind: BtnKind.pri, onPressed: () => Navigator.pop(ctx, true)),
+        Row(children: [
+          Expanded(child: V2Button('Cancel', block: true, onPressed: () => Navigator.pop(ctx, false))),
+          const SizedBox(width: 10),
+          Expanded(child: V2Button('Archive all', kind: BtnKind.pri, block: true, onPressed: () => Navigator.pop(ctx, true))),
+        ]),
       ],
     ),
   );

@@ -207,7 +207,8 @@ class _TechStatsTabState extends State<TechStatsTab> {
       child: SizedBox(
         height: 140,
         child: LayoutBuilder(builder: (context, box) {
-          final cell = (box.maxWidth - 6 * (groups.length - 1)) / groups.length;
+          // a few pixels spare, so the last date ("Nov 25") is never clipped
+          final cell = (box.maxWidth - 6 * (groups.length - 1)) / groups.length - 4;
           final countSize = evenTextSize(context, [for (final g in groups) '${g.$2}'], cell, size: 11, weight: FontWeight.w400);
           final dateSize = evenTextSize(context, [for (final g in groups) g.$1], cell, size: 11, weight: FontWeight.w400);
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -93,15 +93,14 @@ class _TechNotificationsScreenState extends State<TechNotificationsScreen> {
           body: Column(children: [
             BackTop(
               'Notifications',
-              trailing: n.unread > 0
-                  // at the right edge, only as wide as its text
-                  ? Align(
-                      alignment: Alignment.centerRight,
-                      child: IntrinsicWidth(
-                        child: V2Button('Mark all read', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: n.markAllRead),
-                      ),
-                    )
-                  : null,
+              // at the right edge, only as wide as its text; greyed out when nothing is unread
+              trailing: Align(
+                alignment: Alignment.centerRight,
+                child: IntrinsicWidth(
+                  child: V2Button('Mark all read',
+                      kind: BtnKind.ghost, size: BtnSize.sm, onPressed: n.unread > 0 ? n.markAllRead : null),
+                ),
+              ),
             ),
             Expanded(
               child: MBody(

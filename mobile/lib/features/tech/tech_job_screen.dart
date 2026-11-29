@@ -685,21 +685,58 @@ class _TechJobScreenState extends State<TechJobScreen> {
     );
   }
 
+  // why the job is paused, laid out like the "What's holding it up?" sheet
   Widget _pausedNote(Map d) {
     final c = context.v;
-    final since = shortLocalDay(d['createdAt']);
-    final parts = <String>[
-      if ((d['materialsNote'] as String?)?.isNotEmpty == true) '${d['materialsNote']}.',
-      if (d['revisedTargetDate'] != null) 'New target date ${shortDay(d['revisedTargetDate'])}.',
-      'The reporter has been told.',
-    ];
-    return Note(
-      warn: true,
-      icon: V2Icons.clock,
-      child: Text.rich(TextSpan(children: [
-        TextSpan(text: 'Paused since $since. ', style: v2Text(size: 13.5, weight: FontWeight.w700, color: c.tx)),
-        TextSpan(text: parts.join(' ')),
-      ])),
+    const chips = ['Waiting for materials', 'Needs another trade', "Can't access the room"];
+    final raw = '${d['reason'] ?? ''}';
+    final chip = chips.firstWhere((x) => raw.startsWith(x), orElse: () => 'Other');
+    final extra = chip == 'Other' ? raw : raw.substring(chip.length).replaceFirst(RegExp(r'^:\s*'), '');
+    final materials = (d['materialsNote'] as String?)?.trim() ?? '';
+    Widget box(String icon, String text) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(color: c.s3, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
+          child: Row(children: [
+            V2Icon(icon, size: 18, color: c.tx3),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: v2Text(size: 14, color: c.tx))),
+          ]),
+        );
+    return MCard(
+      borderColor: c.amb,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          V2Icon(V2Icons.clock, size: 18, color: c.amb),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Paused since ${shortLocalDay(d['createdAt'])}',
+                style: v2Text(size: 15, weight: FontWeight.w700, color: c.tx)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        const Meta("What's holding it up", weight: FontWeight.w600),
+        const SizedBox(height: 6),
+        Wrap(children: [V2Chip(chip, on: true, onTap: () {})]),
+        if (extra.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(extra, style: v2Text(size: 13.5, color: c.tx2)),
+        ],
+        if (materials.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Meta('Materials needed', weight: FontWeight.w600),
+          const SizedBox(height: 6),
+          box(V2Icons.box, materials),
+        ],
+        if (d['revisedTargetDate'] != null) ...[
+          const SizedBox(height: 12),
+          const Meta('New target date', weight: FontWeight.w600),
+          const SizedBox(height: 6),
+          box(V2Icons.calendar, shortDay(d['revisedTargetDate'])),
+        ],
+        const SizedBox(height: 12),
+        const Meta('The reporter has been told.'),
+      ]),
     );
   }
 
