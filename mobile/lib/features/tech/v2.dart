@@ -1521,9 +1521,14 @@ class V2Timeline extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Flexible(
+                            // the time hugs the right edge (capped on tiny phones)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 96),
                               child: Text(
                                 entries[i].when,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.right,
                                 style: v2Text(size: 12.5, color: c.tx3),
                               ),

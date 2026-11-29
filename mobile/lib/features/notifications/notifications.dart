@@ -305,7 +305,16 @@ class _NotificationsScopeState extends State<NotificationsScope> {
     final ctrl = context.read<NotificationsController>();
     _live = Realtime.instance.notifications.listen((n) {
       if (!mounted || n['userId'] != me) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      // only the newest is shown; it closes by itself
+      messenger.clearSnackBars();
+      final screen = MediaQuery.sizeOf(context).width;
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        // no wider than the page content on tablets
+        width: screen > 600 ? 528 : null,
+        duration: const Duration(seconds: 5),
+        persist: false,
         content: Text('${n['title']}: ${n['body']}', maxLines: 2, overflow: TextOverflow.ellipsis),
         action: SnackBarAction(
           label: 'View',

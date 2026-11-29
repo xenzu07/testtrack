@@ -155,12 +155,12 @@ class _Row extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
-                    flex: 3,
                     child: Text('${n['title']}', style: v2Text(size: 14.5, weight: FontWeight.w700, color: c.tx, height: 1.35)),
                   ),
                   const SizedBox(width: 8),
-                  // the time may shrink on narrow phones with large text
-                  Flexible(
+                  // the time hugs the right edge (capped on narrow phones with large text)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 80),
                     child: Text(_ago(n['createdAt'] as String),
                         maxLines: 1,
                         softWrap: false,

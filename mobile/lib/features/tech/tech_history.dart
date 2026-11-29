@@ -98,6 +98,20 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
         const BackTop('Archived jobs')
       else
         const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 14), children: [Expanded(child: H1('History', size: 24))]),
+      // fixed: stays in view while the list scrolls (as on My Reports)
+      if (!widget.archived)
+        contentWidth(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Seg<_Filter>(
+            selected: filter,
+            onChanged: (f) => setState(() => filter = f),
+            options: [
+              (_Filter.all, 'All ${items.length}'),
+              (_Filter.closed, 'Closed ${items.where(_closed).length}'),
+              (_Filter.declined, 'Declined ${items.where(_declined).length}'),
+            ],
+          ),
+        )),
       Expanded(
         child: MBody(
           onRefresh: load,
@@ -106,16 +120,6 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
             if (widget.archived)
               Text('Finished jobs move here 7 days after they end, or when you archive them. Open one and use ⋮ to unarchive it.',
                   style: v2Text(size: 13.5, color: c.tx2)),
-            if (!widget.archived)
-              Seg<_Filter>(
-                selected: filter,
-                onChanged: (f) => setState(() => filter = f),
-                options: [
-                  (_Filter.all, 'All ${items.length}'),
-                  (_Filter.closed, 'Closed ${items.where(_closed).length}'),
-                  (_Filter.declined, 'Declined ${items.where(_declined).length}'),
-                ],
-              ),
             if (loading)
               Padding(padding: const EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: c.ac)))
             else if (error != null) ...[

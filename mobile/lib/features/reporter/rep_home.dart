@@ -332,17 +332,21 @@ class _MyReportsTabState extends State<_MyReportsTab> {
 
     return Column(children: [
       const MTop(padding: EdgeInsets.fromLTRB(20, 24, 20, 14), children: [Expanded(child: H1('My Reports', size: 24)), _Bell()]),
+      // fixed: stays in view while the list scrolls
+      contentWidth(Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: Seg<_Filter>(
+          selected: filter,
+          onChanged: (f) => setState(() => filter = f),
+          options: [
+            (_Filter.all, 'All ${reports.length}'),
+            (_Filter.open, 'Open $open'),
+            (_Filter.done, 'Done ${done.length}'),
+          ],
+        ),
+      )),
       Expanded(
         child: MBody(onRefresh: s.load, children: [
-          Seg<_Filter>(
-            selected: filter,
-            onChanged: (f) => setState(() => filter = f),
-            options: [
-              (_Filter.all, 'All ${reports.length}'),
-              (_Filter.open, 'Open $open'),
-              (_Filter.done, 'Done ${done.length}'),
-            ],
-          ),
           if (s.loading)
             Padding(padding: const EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: c.ac)))
           else if (s.error != null) ...[

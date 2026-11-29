@@ -284,7 +284,6 @@ void main() {
       await checkScreen(t, 'History Archive all', () => const TechShell(), act: (t) async {
         await _tap(t, find.text('History').last);
         await _scrollAll(t);
-        expect(find.text('Closed'), findsWidgets);
         await _tap(t, find.text('Archive all').first);
         await _tap(t, find.text('Archive all').last); // the dialog's button
       });

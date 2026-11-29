@@ -406,23 +406,38 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
           ],
         ]),
         const SizedBox(height: 8),
-        // one label under each bar, shrunk to fit a narrow phone
-        Row(children: [
-          for (var i = 0; i < _steps.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+        // one label under each bar, all the same size: on a narrow phone they
+        // shrink together to what the longest one needs
+        LayoutBuilder(builder: (context, box) {
+          final cell = (box.maxWidth - 6 * (_steps.length - 1)) / _steps.length;
+          final scaler = MediaQuery.textScalerOf(context);
+          var size = 12.0;
+          for (final s in _steps) {
+            final tp = TextPainter(
+              text: TextSpan(text: s, style: v2Text(size: 12, weight: FontWeight.w700)),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            if (tp.width > cell) size = size < 12 * cell / tp.width ? size : 12 * cell / tp.width;
+          }
+          return Row(children: [
+            for (var i = 0; i < _steps.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
                 child: Text(_steps[i],
                     maxLines: 1,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.clip,
                     style: v2Text(
-                        size: 12,
+                        size: size,
                         weight: i == step ? FontWeight.w700 : FontWeight.w400,
                         color: i == step ? c.tx : c.tx3)),
               ),
-            ),
-          ],
-        ]),
+            ],
+          ]);
+        }),
         if (linked) ...[
           const SizedBox(height: 12),
           const Meta("You'll be notified as the repair moves along."),
