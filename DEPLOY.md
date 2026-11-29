@@ -45,5 +45,6 @@ database: when a release needs new columns, run the matching `npm run db:*` scri
 
 ## Test accounts
 
-The seeded accounts (`coordinator@test.com`, `student@test.com`, ...) use `password123`. That is
+The seeded accounts (`coordinator@test.com`, `student@test.com`, ...) start with `password123`; the admin
+account's password has been changed (ask the project owner). That is
 fine for a demo; change or remove them before real use.

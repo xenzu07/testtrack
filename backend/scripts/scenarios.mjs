@@ -7,6 +7,9 @@
 //
 //   npm run scenarios                         # http://localhost:3000
 //   node scripts/scenarios.mjs http://localhost:3100
+//
+// The admin checks need the admin password in SCENARIO_ADMIN_PASSWORD (it is not
+// kept in the repository); without it they are skipped.
 const BASE = process.argv[2] ?? 'http://localhost:3000';
 const PASSWORD = 'password123';
 
@@ -55,8 +58,8 @@ const ids = {};
 async function approveForm(token, formId) {
   return call(token, 'POST', `/job-order-forms/${formId}/approve`, {});
 }
-async function login(email) {
-  const r = await call(null, 'POST', '/auth/login', { email, password: PASSWORD });
+async function login(email, password = PASSWORD) {
+  const r = await call(null, 'POST', '/auth/login', { email, password });
   if (r.status !== 200 && r.status !== 201) throw new Error(`login ${email}: ${r.status} ${JSON.stringify(r.data)}`);
   tokens[email] = r.data.accessToken;
   ids[email] = r.data.user.id;
@@ -72,7 +75,10 @@ async function main() {
   const plumber = await login('plumber@test.com');
   await login('plumber2@test.com'); // for ids['plumber2@test.com']
   const elec = await login('electrician@test.com');
-  await login('admin@test.com').catch(() => console.log('(admin password changed: admin checks skipped)'));
+  // the admin password is not kept in the repository: pass it as SCENARIO_ADMIN_PASSWORD
+  await login('admin@test.com', process.env.SCENARIO_ADMIN_PASSWORD ?? PASSWORD).catch(() =>
+    console.log('(admin sign-in failed: set SCENARIO_ADMIN_PASSWORD; admin checks skipped)'),
+  );
 
   const opts = (await call(student, 'GET', '/reports/options')).data;
   const cat = (name) => opts.categories.find((c) => c.name === name);

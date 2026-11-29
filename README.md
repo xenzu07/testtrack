@@ -277,14 +277,14 @@ Opens at `http://localhost:5555`.
 
 ## Test accounts
 
-All seeded accounts use the password **`password123`**. They are for development and demos; change or remove them before real use.
+The seed gives every account the password **`password123`**. On the shared database the admin account's password has since been changed; ask the project owner for it. These accounts are for development and demos; change or remove them before real use.
 
 | Email | Role | Trade unit |
 |---|---|---|
 | `student@test.com` | Reporter (student) | n/a |
 | `faculty@test.com` | Reporter (faculty) | n/a |
 | `coordinator@test.com` | Coordinator | n/a |
-| `admin@test.com` | Admin | n/a |
+| `admin@test.com` | Admin (password changed, see above) | n/a |
 | `plumber@test.com`, `plumber2@test.com` | Technician | Plumbing |
 | `electrician@test.com`, `electrician2@test.com` | Technician | Electrical |
 | `mechanic@test.com` | Technician | Mechanical |
