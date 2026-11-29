@@ -50,15 +50,33 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   bool sending = false;
   SentResult? sent;
 
+  // guidance: steps where Next was pressed with something missing (their
+  // problems show in red), and the parts the screen moves to
+  final tried = <int>{};
+  bool guiding = false;
+  final descFocus = FocusNode();
+  final catKey = GlobalKey();
+  final descKey = GlobalKey();
+  final photoKey = GlobalKey();
+  final hazardKey = GlobalKey();
+  final usableKey = GlobalKey();
+  final affectedKey = GlobalKey();
+  final summaryKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     form.signature.addListener(() => setState(() {}));
+    // done describing: on to the photo, if there is none yet
+    descFocus.addListener(() {
+      if (!descFocus.hasFocus && step == 1 && descOk && photo == null) reveal(photoKey);
+    });
     load();
   }
 
   @override
   void dispose() {
+    descFocus.dispose();
     desc.dispose();
     form.dispose();
     super.dispose();
@@ -94,6 +112,116 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       loadError = errorMessage(e);
     }
     if (mounted) setState(() => loading = false);
+    // first step: open the building list straight away
+    if (mounted && loadError == null && step == 0 && building == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => guideWhere());
+    }
+  }
+
+  /* ------------------------------------------------------------ guidance */
+
+  bool get descOk => desc.text.trim().length >= 10;
+
+  /// Scrolls [key]'s part into view (after the frame that builds it).
+  void reveal(GlobalKey key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = key.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, alignment: 0.1);
+      }
+    });
+  }
+
+  void goTo(int s) {
+    FocusScope.of(context).unfocus();
+    setState(() => step = s);
+  }
+
+  /// Opens the next list still to choose from: building, floor, room. With
+  /// the room chosen, moves on to "What's wrong?".
+  Future<void> guideWhere() async {
+    if (guiding) return;
+    guiding = true;
+    try {
+      if (building == null && !await chooseBuilding()) return;
+      if (floor == null && !await chooseFloor()) return;
+      if (locationId == null && !await chooseRoom()) return;
+    } finally {
+      guiding = false;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (mounted && step == 0 && locationId != null) goTo(1);
+  }
+
+  Future<bool> chooseBuilding() async {
+    final v = await _choose('Building', buildings);
+    if (v == null || !mounted) return false;
+    setState(() {
+      building = v;
+      final f = floors;
+      floor = f.length == 1 ? f.first : null;
+      final r = floor == null ? <Map<String, dynamic>>[] : rooms;
+      locationId = r.length == 1 ? r.first['id'] as String : null;
+    });
+    return true;
+  }
+
+  Future<bool> chooseFloor() async {
+    if (building == null) return false;
+    final v = await _choose('Floor', floors);
+    if (v == null || !mounted) return false;
+    setState(() {
+      floor = v;
+      final r = rooms;
+      locationId = r.length == 1 ? r.first['id'] as String : null;
+    });
+    return true;
+  }
+
+  Future<bool> chooseRoom() async {
+    if (floor == null) return false;
+    final list = rooms;
+    final v = await _choose('Room', [for (final r in list) r['room'] as String]);
+    if (v == null || !mounted) return false;
+    setState(() => locationId = list.firstWhere((r) => r['room'] == v)['id'] as String);
+    return true;
+  }
+
+  /// Next with something missing: the red lines say what, and the screen goes there.
+  void next() {
+    if (stepOk) {
+      goTo(step + 1);
+      return;
+    }
+    setState(() => tried.add(step));
+    switch (step) {
+      case 0:
+        guideWhere();
+      case 1:
+        if (categoryId == null) {
+          reveal(catKey);
+        } else if (!descOk) {
+          reveal(descKey);
+          descFocus.requestFocus();
+        } else {
+          reveal(photoKey);
+        }
+      case 2:
+        reveal(hazard == null ? hazardKey : usable == null ? usableKey : affectedKey);
+    }
+  }
+
+  /// A red line under a part that needs fixing, saying how.
+  Widget problem(String text) {
+    final c = context.v;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 1), child: V2Icon(V2Icons.alert, size: 14, color: c.red)),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, style: v2Text(size: 12.5, weight: FontWeight.w600, color: c.red))),
+      ]),
+    );
   }
 
   List<String> get buildings => locations.map((l) => l['building'] as String).toSet().toList();
@@ -133,10 +261,20 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     final x = await takePhoto(source);
     if (x == null) return;
     final bytes = await x.readAsBytes();
+    if (!mounted) return;
     setState(() {
       photo = x;
       photoBytes = bytes;
     });
+    // the last thing on this step: on to "How serious is it?"
+    if (step == 1 && categoryId != null && descOk) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (mounted && step == 1 && stepOk) goTo(2);
+    } else if (step == 1 && !descOk) {
+      setState(() => tried.add(1));
+      reveal(descKey);
+      descFocus.requestFocus();
+    }
   }
 
   // the report first, then its signed Job Order Form
@@ -238,7 +376,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                           SizedBox(
                             width: 110,
                             child: V2Button('Back',
-                                size: BtnSize.lg, block: true, onPressed: sending ? null : () => setState(() => step -= 1)),
+                                size: BtnSize.lg, block: true, onPressed: sending ? null : () => goTo(step - 1)),
                           ),
                         Expanded(
                           child: V2Button(
@@ -247,7 +385,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                             size: BtnSize.lg,
                             block: true,
                             busy: sending,
-                            onPressed: !stepOk ? null : (step == 3 ? send : () => setState(() => step += 1)),
+                            // always pressable: with something missing it says what
+                            onPressed: sending ? null : (step == 3 ? send : next),
                           ),
                         ),
                       ]),
@@ -263,34 +402,23 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     return MBody(bottom: 24, children: [
       const H1('Where is the problem?', size: 22),
       CardRows([
+        // each pick opens the next list, and the room moves on to the next step
         _pick(V2Icons.building, 'Building', building, () async {
-          final v = await _choose('Building', buildings);
-          if (v != null) {
-            setState(() {
-              building = v;
-              final f = floors;
-              floor = f.length == 1 ? f.first : null;
-              final r = floor == null ? <Map<String, dynamic>>[] : rooms;
-              locationId = r.length == 1 ? r.first['id'] as String : null;
-            });
-          }
+          if (await chooseBuilding()) guideWhere();
         }),
         _pick(V2Icons.layers, 'Floor', floor, building == null ? null : () async {
-          final v = await _choose('Floor', floors);
-          if (v != null) {
-            setState(() {
-              floor = v;
-              final r = rooms;
-              locationId = r.length == 1 ? r.first['id'] as String : null;
-            });
-          }
+          if (await chooseFloor()) guideWhere();
         }),
         _pick(V2Icons.door, 'Room', location?['room'] as String?, floor == null ? null : () async {
-          final list = rooms;
-          final v = await _choose('Room', [for (final r in list) r['room'] as String]);
-          if (v != null) setState(() => locationId = list.firstWhere((r) => r['room'] == v)['id'] as String);
+          if (await chooseRoom()) guideWhere();
         }),
       ]),
+      if (tried.contains(0) && locationId == null)
+        problem(building == null
+            ? 'Choose the building where the problem is.'
+            : floor == null
+                ? 'Choose the floor.'
+                : 'Choose the room.'),
       Note.text("Can't find the room? Pick the nearest one and mention it in the next step.", icon: V2Icons.info),
     ]);
   }
@@ -358,7 +486,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
 
   Widget _what() {
     return MBody(bottom: 24, children: [
-      const H1("What's wrong?", size: 22),
+      KeyedSubtree(key: catKey, child: const H1("What's wrong?", size: 22)),
+      if (tried.contains(1) && categoryId == null) problem('Tap the kind of problem below.'),
       // grouped as the server sends them ("Other" last), so similar problems sit together
       for (final g in _groups().entries)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -379,18 +508,25 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       // what the picked category covers
       if (category?['hint'] is String) Note.text('${shortCategory(category!['name'] as String)}: ${category!['hint']}', icon: V2Icons.info),
       V2Field('Describe it',
+          key: descKey,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             V2Input(
               controller: desc,
+              focusNode: descFocus,
               multiline: true,
               maxLength: 2000,
+              error: !descOk && (desc.text.trim().isNotEmpty || tried.contains(1)),
               hint: 'What is wrong, and since when? Example: Ceiling light flickers and buzzes.',
               onChanged: (_) => setState(() {}),
             ),
-            if (desc.text.isNotEmpty && desc.text.trim().length < 10)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Meta('A little more, please (at least 10 characters).')),
+            // checked as it is typed
+            if (desc.text.trim().isNotEmpty && !descOk)
+              problem('Add a little more: at least 10 characters (${desc.text.trim().length} of 10).')
+            else if (tried.contains(1) && !descOk)
+              problem('Describe the problem in at least 10 characters.'),
           ])),
       V2Field('Photo (required)',
+          key: photoKey,
           child: PhotoPicker(
             bytes: photoBytes,
             emptyText: "No photo yet. Show the GSO what's wrong.",
@@ -400,6 +536,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
               photoBytes = null;
             }),
           )),
+      if (tried.contains(1) && photo == null) problem('Add a photo so the GSO can see the problem.'),
     ]);
   }
 
@@ -423,7 +560,16 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: on ? c.acl : c.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => setState(() => categoryId = cat['id'] as String),
+          onTap: () {
+            setState(() => categoryId = cat['id'] as String);
+            // next: the description, then the photo
+            if (!descOk) {
+              reveal(descKey);
+              descFocus.requestFocus();
+            } else if (photo == null) {
+              reveal(photoKey);
+            }
+          },
           child: Container(
             constraints: const BoxConstraints(minHeight: 98),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
@@ -450,17 +596,31 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         const SizedBox(height: 4),
         const Sub('Your answers set the priority, so urgent problems are fixed first.', size: 13.5),
       ]),
+      // each answer moves to the next question, and at the end to the summary
       V2Field('Could someone get hurt?',
-          child: OptGrid<bool>(options: const [(true, 'Yes'), (false, 'No')], value: hazard, onChanged: (v) => setState(() => hazard = v))),
+          key: hazardKey,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OptGrid<bool>(options: const [(true, 'Yes'), (false, 'No')], value: hazard, onChanged: (v) => answer(() => hazard = v)),
+            if (tried.contains(2) && hazard == null) problem('Choose Yes or No.'),
+          ])),
       V2Field('Can the room still be used?',
-          child: OptGrid<bool>(options: const [(true, 'Yes'), (false, 'No')], value: usable, onChanged: (v) => setState(() => usable = v))),
+          key: usableKey,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OptGrid<bool>(options: const [(true, 'Yes'), (false, 'No')], value: usable, onChanged: (v) => answer(() => usable = v)),
+            if (tried.contains(2) && usable == null) problem('Choose Yes or No.'),
+          ])),
       V2Field('How many people are affected?',
-          child: OptGrid<int>(
-            options: const [(0, 'Just me'), (1, '2 to 10'), (2, '11 to 50'), (3, 'More than 50')],
-            value: affected,
-            onChanged: (v) => setState(() => affected = v),
-          )),
+          key: affectedKey,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OptGrid<int>(
+              options: const [(0, 'Just me'), (1, '2 to 10'), (2, '11 to 50'), (3, 'More than 50')],
+              value: affected,
+              onChanged: (v) => answer(() => affected = v),
+            ),
+            if (tried.contains(2) && affected == null) problem('Choose how many people.'),
+          ])),
       MCard(
+        key: summaryKey,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Meta('YOUR REPORT', weight: FontWeight.w700),
           const SizedBox(height: 10),
@@ -474,11 +634,22 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                 Meta(placeLong(location)),
               ]),
             ),
-            TextLink('Edit', onTap: () => setState(() => step = 1)),
+            TextLink('Edit', onTap: () => goTo(1)),
           ]),
         ]),
       ),
     ]);
+  }
+
+  void answer(VoidCallback set) {
+    setState(set);
+    reveal(hazard == null
+        ? hazardKey
+        : usable == null
+            ? usableKey
+            : affected == null
+                ? affectedKey
+                : summaryKey);
   }
 
   /* --------------------------------------------------------------- 4 sign */

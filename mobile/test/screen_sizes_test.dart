@@ -398,16 +398,27 @@ void main() {
       };
       await checkScreen(t, 'New report', () => const RepNewReportScreen(), role: 'REPORTER',
           act: (t) async {
-        await _tap(t, find.text('Choose building'));
+        // guided: the building list opens by itself, and the room moves on
+        await _settle(t);
         await _tap(t, find.text('New Building'));
+        await t.pump(const Duration(milliseconds: 400));
+        await _settle(t);
+        expect(find.text("What's wrong?"), findsOneWidget);
+        // Next with nothing chosen says what is missing, in red
         await _tap(t, find.text('Next'));
+        expect(find.text('Tap the kind of problem below.'), findsOneWidget);
         await _tap(t, find.text('Electrical'));
         await _reveal(t, find.byType(TextField));
+        await t.enterText(find.byType(TextField).first, 'Sparks');
+        await _settle(t);
+        expect(find.textContaining('at least 10 characters (6 of 10)'), findsOneWidget);
         await t.enterText(find.byType(TextField).first, 'The outlet sparks and smells burnt since this morning.');
         await _settle(t);
+        // the photo is the last thing: on to the questions by itself
         await _tap(t, find.text('Gallery'));
-        await _scrollAll(t);
-        await _tap(t, find.text('Next'));
+        await t.pump(const Duration(milliseconds: 500));
+        await _settle(t);
+        expect(find.text('How serious is it?'), findsOneWidget);
         await _tap(t, find.text('Yes').first);
         await _tap(t, find.text('No').last);
         await _tap(t, find.text('11 to 50'));

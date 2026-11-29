@@ -1223,6 +1223,10 @@ class V2Input extends StatefulWidget {
   final Iterable<String>? autofill;
   final int? maxLength;
   final bool autofocus;
+  /// to move the cursor here from outside (a guided form)
+  final FocusNode? focusNode;
+  /// red border: the value needs fixing
+  final bool error;
   const V2Input({
     super.key,
     required this.controller,
@@ -1241,6 +1245,8 @@ class V2Input extends StatefulWidget {
     this.autofill,
     this.maxLength,
     this.autofocus = false,
+    this.focusNode,
+    this.error = false,
   });
 
   @override
@@ -1248,17 +1254,21 @@ class V2Input extends StatefulWidget {
 }
 
 class _V2InputState extends State<V2Input> {
-  final focus = FocusNode();
+  late final FocusNode focus = widget.focusNode ?? FocusNode();
 
   @override
   void initState() {
     super.initState();
-    focus.addListener(() => setState(() {}));
+    focus.addListener(_changed);
   }
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
-    focus.dispose();
+    focus.removeListener(_changed);
+    // a focus node from outside belongs to its owner
+    if (widget.focusNode == null) focus.dispose();
     super.dispose();
   }
 
@@ -1277,7 +1287,7 @@ class _V2InputState extends State<V2Input> {
       decoration: BoxDecoration(
         color: on ? c.s2 : c.s3,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: on ? c.acf : c.line),
+        border: Border.all(color: widget.error ? c.red : on ? c.acf : c.line),
         boxShadow: on ? [BoxShadow(color: c.acs, spreadRadius: 3)] : null,
       ),
       child: Row(
