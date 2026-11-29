@@ -4,7 +4,7 @@ import { PersonalArchiveService, mobileArchiveAfterDays } from './personal-archi
 
 function make(over: Record<string, unknown> = {}) {
   const prisma = {
-    report: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}) },
+    report: { findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     jobOrder: { findUnique: jest.fn() },
     jobAssignment: { count: jest.fn().mockResolvedValue(1), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn() },
     $executeRaw: jest.fn().mockResolvedValue(0),
@@ -72,5 +72,25 @@ describe('personal archive (phones)', () => {
     const second = make();
     expect(await second.svc.sweep()).toEqual({ reports: 0, jobs: 0 });
     expect(second.prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('Archive all (reporter): only their own finished reports among those listed', async () => {
+    const { svc, prisma } = make();
+    expect(await svc.archiveReports(['a', 'b'], 'u1')).toEqual({ archived: 2 });
+    expect(prisma.report.updateMany.mock.calls[0][0].where).toEqual({
+      id: { in: ['a', 'b'] },
+      reporterId: 'u1',
+      status: Status.CLOSED,
+      reporterArchivedAt: null,
+      OR: [{ duplicateOfId: null }, { duplicateOf: { status: Status.CLOSED } }],
+    });
+  });
+
+  it('Archive all (technician): only their offers for finished jobs or jobs no longer theirs', async () => {
+    const { svc, prisma } = make();
+    await svc.archiveJobs(['j1'], 't1');
+    const where = prisma.jobAssignment.updateMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ jobOrderId: { in: ['j1'] }, technicianId: 't1', techArchivedAt: null });
+    expect(where.OR).toHaveLength(2);
   });
 });

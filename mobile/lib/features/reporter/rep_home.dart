@@ -360,14 +360,24 @@ class _MyReportsTabState extends State<_MyReportsTab> {
               CardRows([for (final r in handled) _row(r)]),
             ],
             if (filter != _Filter.open && done.isNotEmpty) ...[
-              const Padding(padding: EdgeInsets.only(top: 4), child: H2('Done')),
+              ArchiveSectionHead(
+                'Done',
+                onArchiveAll: () => archiveAllListed(
+                  context,
+                  path: '/me/archive/reports',
+                  ids: [for (final r in done) r['id'] as String],
+                  noun: 'reports',
+                  section: 'Done',
+                  reload: () => s.load(silent: true),
+                ),
+              ),
               CardRows([for (final r in done) _row(r)]),
             ],
             if (filter == _Filter.open && open == 0) Note.text('Nothing open right now.', icon: V2Icons.check),
             if (filter == _Filter.done && done.isEmpty) Note.text('Closed reports appear here.', icon: V2Icons.info),
           ],
-          // finished reports move to the archive some days after closing
-          if (!s.loading && s.error == null)
+          // with the Done section: finished reports move to the archive
+          if (!s.loading && s.error == null && (filter == _Filter.done || (filter == _Filter.all && done.isNotEmpty)))
             Center(
               child: TextLink('View archived reports', onTap: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const RepArchivedScreen()));

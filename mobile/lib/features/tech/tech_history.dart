@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import 'tech_job_screen.dart';
-import '../reporter/rep_common.dart' show TextLink;
+import '../reporter/rep_common.dart' show ArchiveSectionHead, TextLink, archiveAllListed;
 import 'v2.dart';
 
 String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -61,6 +61,8 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
 
   bool _closed(Map h) => h['status'] == 'ACCEPTED' && h['jobOrder']['status'] == 'CLOSED';
   bool _declined(Map h) => h['status'] == 'DECLINED';
+  // done by them, waiting for the GSO to verify (not finished yet)
+  bool _waiting(Map h) => h['status'] == 'ACCEPTED' && h['jobOrder']['status'] == 'COMPLETED';
 
   DateTime _when(Map h) =>
       DateTime.tryParse('${h['completedAt'] ?? h['respondedAt'] ?? h['assignedAt']}')?.toLocal() ?? DateTime.now();
@@ -77,7 +79,12 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
         .toList()
       ..sort((a, b) => _when(b).compareTo(_when(a)));
 
-    // month groups, newest first
+    // History: like My Reports, work still being checked, then the finished
+    // jobs under "Closed" (with Archive all). The archive: month groups.
+    final waiting = shown.where(_waiting).toList();
+    final finished = shown.where((h) => !_waiting(h)).toList();
+
+    // month groups, newest first (the archive)
     final groups = <String, List<Map<String, dynamic>>>{};
     final now = DateTime.now();
     for (final h in shown) {
@@ -123,13 +130,33 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
                         : 'Finished jobs appear here once you mark them as done.',
                 icon: V2Icons.info,
               )
-            else
+            else if (widget.archived)
               for (final g in groups.entries) ...[
                 Padding(padding: const EdgeInsets.only(top: 4), child: H2(g.key)),
                 CardRows([for (final h in g.value) _row(h)]),
+              ]
+            else ...[
+              if (waiting.isNotEmpty) ...[
+                const Padding(padding: EdgeInsets.only(top: 4), child: H2('Waiting for the GSO check')),
+                CardRows([for (final h in waiting) _row(h)]),
               ],
-            // finished jobs move to the archive some days after closing
-            if (!widget.archived && !loading && error == null)
+              if (finished.isNotEmpty) ...[
+                ArchiveSectionHead(
+                  'Closed',
+                  onArchiveAll: () => archiveAllListed(
+                    context,
+                    path: '/me/archive/jobs',
+                    ids: {for (final h in finished) (h['jobOrder'] as Map)['id'] as String}.toList(),
+                    noun: 'jobs',
+                    section: 'Closed',
+                    reload: load,
+                  ),
+                ),
+                CardRows([for (final h in finished) _row(h)]),
+              ],
+            ],
+            // with the Closed section: finished jobs move to the archive
+            if (!widget.archived && !loading && error == null && (filter == _Filter.closed || finished.isNotEmpty))
               Center(
                 child: TextLink('View archived jobs', onTap: () async {
                   await Navigator.push(context, MaterialPageRoute(builder: (_) => const TechArchivedScreen()));
@@ -193,8 +220,10 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r['category']['name'] as String, style: v2Text(size: 14.5, weight: FontWeight.w700, color: c.tx, height: 1.35)),
-              if (where.isNotEmpty) Meta(where),
-              Meta(when),
+              // one line each, as the reporter's rows
+              if (where.isNotEmpty)
+                Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: v2Text(size: 12.5, color: c.tx3)),
+              Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: v2Text(size: 12.5, color: c.tx3)),
             ]),
           ),
           const SizedBox(width: 8),

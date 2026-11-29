@@ -79,6 +79,21 @@ export class PersonalArchiveService {
     });
   }
 
+  /** "Archive all": these reports, where each is theirs and finished; others are skipped. */
+  async archiveReports(ids: string[], userId: string) {
+    const res = await this.prisma.report.updateMany({
+      where: {
+        id: { in: ids },
+        reporterId: userId,
+        status: Status.CLOSED,
+        reporterArchivedAt: null,
+        OR: [{ duplicateOfId: null }, { duplicateOf: { status: Status.CLOSED } }],
+      },
+      data: { reporterArchivedAt: new Date() },
+    });
+    return { archived: res.count };
+  }
+
   // ------------------------------------------------------------ technician
 
   /** Archive or restore a job in the technician's History (all their offers for it). */
@@ -105,6 +120,25 @@ export class PersonalArchiveService {
         : { techArchivedAt: null, techUnarchivedAt: now },
     });
     return { jobOrderId, myArchivedAt: archive ? now : null };
+  }
+
+  /** "Archive all": these jobs (all their offers for each), where finished for them. */
+  async archiveJobs(jobOrderIds: string[], userId: string) {
+    const res = await this.prisma.jobAssignment.updateMany({
+      where: {
+        jobOrderId: { in: jobOrderIds },
+        technicianId: userId,
+        techArchivedAt: null,
+        OR: [
+          // done or merged away
+          { jobOrder: { status: { in: FINISHED_JOB } } },
+          // no longer theirs (declined, or given to someone else)
+          { jobOrder: { OR: [{ technicianId: null }, { technicianId: { not: userId } }] } },
+        ],
+      },
+      data: { techArchivedAt: new Date() },
+    });
+    return { archived: res.count };
   }
 
   /** When the technician archived this job (null = in their History). */

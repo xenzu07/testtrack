@@ -1,5 +1,6 @@
 // Shared pieces of the reporter app (v2 design).
 import 'package:flutter/material.dart';
+import '../../core/api_client.dart';
 import '../tech/v2.dart';
 
 /// Priority label from a report's urgency (urgency and priority are one level).
@@ -213,5 +214,61 @@ class CertifyRow extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/* ------------------------------------------------- personal archive (phones) */
+// The same for reporters (My Reports, "Done") and technicians (History,
+// "Closed"): a section heading with "Archive all" at its right end, and a
+// "View archived ..." link at the end of that section.
+
+/// Section heading with an "Archive all" link at its right end.
+class ArchiveSectionHead extends StatelessWidget {
+  final String title;
+  final VoidCallback? onArchiveAll;
+  const ArchiveSectionHead(this.title, {super.key, this.onArchiveAll});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(child: H2(title)),
+          if (onArchiveAll != null) TextLink('Archive all', onTap: onArchiveAll!),
+        ]),
+      );
+}
+
+/// Asks first, archives every listed item (finished ones of this person),
+/// then says how many and reloads. [noun] is plural, e.g. "reports".
+Future<void> archiveAllListed(
+  BuildContext context, {
+  required String path,
+  required List<String> ids,
+  required String noun,
+  required String section,
+  required Future<void> Function() reload,
+}) async {
+  if (ids.isEmpty) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Archive ${ids.length} ${ids.length == 1 ? noun.substring(0, noun.length - 1) : noun}?',
+          style: v2Text(size: 18, weight: FontWeight.w700, color: ctx.v.tx)),
+      content: Text('Everything under $section moves to your archive. You can open one there and unarchive it any time.',
+          style: v2Text(color: ctx.v.tx2)),
+      actions: [
+        V2Button('Cancel', kind: BtnKind.ghost, onPressed: () => Navigator.pop(ctx, false)),
+        V2Button('Archive all', kind: BtnKind.pri, onPressed: () => Navigator.pop(ctx, true)),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    final res = await ApiClient.instance.dio.post(path, data: {'ids': ids});
+    final n = (res.data is Map ? res.data['archived'] : null) as int? ?? ids.length;
+    if (context.mounted) v2Snack(context, 'Archived $n ${n == 1 ? noun.substring(0, noun.length - 1) : noun}.');
+    await reload();
+  } catch (e) {
+    if (context.mounted) v2Snack(context, errorMessage(e));
   }
 }

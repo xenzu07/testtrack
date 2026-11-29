@@ -244,6 +244,25 @@ void main() {
       await checkScreen(t, 'Notifications', () => const TechNotificationsScreen());
     });
 
+    testWidgets('History: Archive all in the Closed section sends those jobs', (t) async {
+      final sent = <String>[];
+      fakeServer.respond = (o) {
+        if (o.method == 'POST' && o.path == '/me/archive/jobs') {
+          sent.add('${(o.data as Map)['ids']}');
+          return {'archived': 1};
+        }
+        return null;
+      };
+      await checkScreen(t, 'History Archive all', () => const TechShell(), act: (t) async {
+        await _tap(t, find.text('History').last);
+        await _scrollAll(t);
+        expect(find.text('Closed'), findsWidgets);
+        await _tap(t, find.text('Archive all').first);
+        await _tap(t, find.text('Archive all').last); // the dialog's button
+      });
+      expect(sent.toSet(), {'[j9]'});
+    });
+
     testWidgets('a finished job can be archived from the ⋮ menu', (t) async {
       final posted = <String>[];
       fakeServer.respond = (o) {
@@ -364,6 +383,25 @@ void main() {
         await _tap(t, find.text('Sign and send report'));
         await _scrollAll(t);
       });
+    });
+
+    testWidgets('My Reports: Archive all in the Done section sends those reports', (t) async {
+      final sent = <String>[];
+      fakeServer.respond = (o) {
+        if (o.method == 'POST' && o.path == '/me/archive/reports') {
+          sent.add('${(o.data as Map)['ids']}');
+          return {'archived': 1};
+        }
+        return null;
+      };
+      await checkScreen(t, 'My Reports Archive all', () => const RepShell(), role: 'REPORTER', act: (t) async {
+        await _tap(t, find.text('My Reports').last);
+        await _scrollAll(t);
+        await _tap(t, find.text('Archive all').first);
+        await _tap(t, find.text('Archive all').last); // the dialog's button
+      });
+      // only the Done section: the closed report already rated (the unrated one is under Needs you)
+      expect(sent.toSet(), {'[f]'});
     });
 
     testWidgets('a closed report can be archived and unarchived from the ⋮ menu', (t) async {
