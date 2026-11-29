@@ -12,15 +12,7 @@ import {
   statusLabel,
   userTypeLabel,
 } from '../format';
-import {
-  Breadcrumb,
-  ErrorBox,
-  Flag,
-  FormStatusBadge,
-  PriorityBadge,
-  StatusBadge,
-  StatusStepper,
-} from '../ui';
+import { Breadcrumb, ErrorBox, Flag, FormStatusBadge, PriorityBadge, StatusBadge, StatusStepper, RefreshButton } from '../ui';
 import type {
   AssignmentStatus,
   JobOrder,
@@ -169,6 +161,7 @@ export default function ReportDetailPage() {
           {report.duplicateOfId && <Flag kind="info">Duplicate</Flag>}
           {job && hasJob && isOverdue(job) && <Flag kind="danger">Overdue</Flag>}
           <PriorityBadge priority={report.priority} />
+          <RefreshButton onClick={() => void load()} />
         </div>
       </div>
 

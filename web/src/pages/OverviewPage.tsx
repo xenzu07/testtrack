@@ -32,12 +32,15 @@ export default function OverviewPage() {
   const [jobs, setJobs] = useState<JobOrder[]>([]);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [loading, setLoading] = useState(true);
+  // a later reload keeps the page on screen; only the button spins
+  const [refreshing, setRefreshing] = useState(false);
   const [allUrgent, setAllUrgent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
+    setRefreshing(true);
     try {
       const [r, j, t] = await Promise.all([
         api.get<Report[]>('/reports'),
@@ -52,6 +55,7 @@ export default function OverviewPage() {
       setError(errorMessage(e));
     }
     setLoading(false);
+    setRefreshing(false);
   }, []);
 
   useEffect(() => {
@@ -201,7 +205,9 @@ export default function OverviewPage() {
             · what needs you today
           </p>
         </div>
-        <RefreshButton onClick={() => void load()} />
+        <div className="page-actions">
+          <RefreshButton onClick={() => void load()} loading={refreshing} />
+        </div>
       </div>
 
       {error && <ErrorBox message={error} onRetry={() => void load()} />}

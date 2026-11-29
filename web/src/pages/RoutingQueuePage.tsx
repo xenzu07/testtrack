@@ -12,6 +12,7 @@ import type { RoutingQueue, RoutingQueueItem } from '../types';
 // the coordinator accepts the reporter's signed request and assigns it.
 export default function RoutingQueuePage() {
   const [queue, setQueue] = useState<RoutingQueue | null>(null);
+  const [loading, setLoading] = useState(true);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   // P1-P4, or "none" for reports the system has not scored yet
@@ -25,11 +26,13 @@ export default function RoutingQueuePage() {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
       setQueue((await api.get<RoutingQueue>('/routing/queue')).data);
     } catch (e) {
       setError(errorMessage(e));
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -71,7 +74,9 @@ export default function RoutingQueuePage() {
             and assign it.
           </p>
         </div>
-        <RefreshButton onClick={() => void load()} />
+        <div className="page-actions">
+          <RefreshButton onClick={() => void load()} loading={loading} />
+        </div>
       </div>
 
       {error && <ErrorBox message={error} onRetry={() => void load()} />}

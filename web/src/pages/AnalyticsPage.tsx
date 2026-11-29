@@ -371,6 +371,7 @@ export default function AnalyticsPage() {
               New activity · update
             </button>
           )}
+          <ExportMenu options={exportOptions} disabled={!data} />
           <RefreshButton
             onClick={() => {
               setStale(false);
@@ -378,7 +379,6 @@ export default function AnalyticsPage() {
             }}
             loading={loading}
           />
-          <ExportMenu options={exportOptions} disabled={!data} />
         </div>
       </div>
 

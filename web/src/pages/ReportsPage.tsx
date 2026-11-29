@@ -139,7 +139,9 @@ export default function ReportsPage() {
             {shown.length} of {reports.length} report{reports.length === 1 ? '' : 's'}
           </p>
         </div>
-        <RefreshButton onClick={() => void load()} loading={loading} />
+        <div className="page-actions">
+          <RefreshButton onClick={() => void load()} loading={loading} />
+        </div>
       </div>
 
       <FilterTabs

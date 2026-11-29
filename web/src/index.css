@@ -1543,3 +1543,7 @@ td .see-all { margin: -6px -10px; }
 .stage .btn-row .btn svg { margin-right: 2px; }
 .notif-more { justify-content: center; }
 .bell-panel .bell-all { position: sticky; bottom: -6px; margin: 4px -6px -6px; padding: 12px; background: var(--surface); border-radius: 0 0 var(--radius) var(--radius); z-index: 1; }
+/* header actions: the same height on every page, so Refresh always lands in the same spot */
+.page-head > .page-actions, .page-head > .head-badges { min-height: 42px; align-self: flex-start; }
+.head-badges > .icon-btn:last-child { margin-left: auto; }
+@media (max-width: 700px) { .page-head > .head-badges { width: 100%; } }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api";
 import { formatDateTime, locationText } from "../format";
-import { Breadcrumb, ErrorBox, PriorityBadge } from "../ui";
+import { Breadcrumb, ErrorBox, PriorityBadge, RefreshButton } from "../ui";
 import {
   ChartCard,
   ColumnChart,
@@ -175,6 +175,7 @@ export default function TechnicianAnalyticsPage() {
               },
             ]}
           />
+          <RefreshButton onClick={() => void load()} />
         </div>
       </div>
 

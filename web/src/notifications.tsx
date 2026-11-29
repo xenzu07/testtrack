@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { RefreshButton } from './ui';
 import { api, errorMessage } from './api';
 import { timeAgo } from './format';
 import { useSocketEvent } from './socket';
@@ -42,6 +43,7 @@ interface Ctx {
   loadMore: () => Promise<void>;
   open: (n: AppNotification) => void;
   markAllRead: () => Promise<void>;
+  refresh: () => Promise<void>;
   push: PushState;
   enablePush: () => Promise<void>;
 }
@@ -228,8 +230,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ items, unread, hasMore, loading, error, loadMore, open, markAllRead, push, enablePush }),
-    [items, unread, hasMore, loading, error, loadMore, open, markAllRead, push, enablePush],
+    () => ({ items, unread, hasMore, loading, error, loadMore, open, markAllRead, refresh, push, enablePush }),
+    [items, unread, hasMore, loading, error, loadMore, open, markAllRead, refresh, push, enablePush],
   );
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }
@@ -349,8 +351,9 @@ export function NotificationBell() {
 }
 
 export function NotificationsPage() {
-  const { items, unread, hasMore, loading, error, loadMore, markAllRead } = useNotifications();
+  const { items, unread, hasMore, loading, error, loadMore, markAllRead, refresh } = useNotifications();
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   // five at a time; "Load older" shows five more (fetching older ones when needed)
   const [visible, setVisible] = useState(PAGE);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -379,11 +382,21 @@ export function NotificationsPage() {
           <h1>Notifications</h1>
           <p className="muted subtitle">{unread ? `${unread} unread` : 'All caught up'}</p>
         </div>
-        {unread > 0 && (
-          <button className="btn" onClick={() => void markAllRead()}>
-            Mark all as read
-          </button>
-        )}
+        <div className="page-actions">
+          {unread > 0 && (
+            <button className="btn" onClick={() => void markAllRead()}>
+              Mark all as read
+            </button>
+          )}
+          <RefreshButton
+            loading={refreshing}
+            onClick={() => {
+              setRefreshing(true);
+              setVisible(PAGE);
+              void refresh().finally(() => setRefreshing(false));
+            }}
+          />
+        </div>
       </div>
       <div className="tabs" role="tablist" aria-label="Show">
         <button role="tab" aria-selected={!onlyUnread} className={`tab${!onlyUnread ? ' tab-active' : ''}`} onClick={() => pick(false)}>

@@ -118,7 +118,9 @@ export default function TechniciansPage() {
             Select a technician to see their skills survey answers.
           </p>
         </div>
-        <RefreshButton onClick={() => void load()} loading={loading} />
+        <div className="page-actions">
+          <RefreshButton onClick={() => void load()} loading={loading} />
+        </div>
       </div>
 
       <div className="filters">
