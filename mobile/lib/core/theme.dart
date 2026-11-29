@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/tech/v2.dart' show V2Colors;
 
 /// Colour tokens shared with the web dashboard. Widgets read them through
 /// `context.c` so every screen follows the light / dark choice.
@@ -127,7 +128,9 @@ class AppTheme {
       useMaterial3: true,
       brightness: b,
       colorScheme: scheme,
-      extensions: [c],
+      // the v2 colours too, so a widget above a screen's V2Scope (a State's
+      // own context) still gets the light or dark set, not always dark
+      extensions: [c, b == Brightness.dark ? V2Colors.darkTokens : V2Colors.lightTokens],
       scaffoldBackgroundColor: c.bg,
       canvasColor: c.bg,
       dividerColor: c.border,
