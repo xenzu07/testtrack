@@ -1545,4 +1545,4 @@ td .see-all { margin: -6px -10px; }
 .pw-eye:hover { color: var(--text); background: var(--hover); }
 .pw-eye:focus-visible { outline: 2px solid var(--focus); }
 .pw-eye svg { width: 19px; height: 19px; }
-.login-help { text-align: center; margin: 16px 0 0; font-size: 13px; }
+.login-card > .login-help { text-align: center; margin: 24px 0 0; font-size: 13px; }

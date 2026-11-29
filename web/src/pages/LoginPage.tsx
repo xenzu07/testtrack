@@ -96,7 +96,7 @@ export default function LoginPage() {
         <button className="btn btn-primary" type="submit" disabled={busy} style={{ borderRadius: 30 }}>
           {busy ? 'Signing in...' : 'Sign in'}
         </button>
-        <p className="muted login-help">Forgot your password? Ask the system administrator to reset it.</p>
+        <p className="muted login-help">Forgot your password? Ask your administrator.</p>
       </form>
     </div>
   );
