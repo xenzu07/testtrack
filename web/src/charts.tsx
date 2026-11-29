@@ -6,6 +6,8 @@
 // (.viz --series-1..3, validated for light and dark separately).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { downloadCsv } from './export';
+import { DownloadIcon } from './ExportMenu';
 
 export type Granularity = 'day' | 'week' | 'month';
 
@@ -67,12 +69,18 @@ export function ChartCard({
   title,
   subtitle,
   table,
+  hint,
+  csvName,
   children,
   wide = false,
 }: {
   title: string;
   subtitle?: string;
+  /** how to use the chart on screen (left out when printing) */
+  hint?: string;
   table?: TableView;
+  /** file name for this chart's data as CSV (shows a download button) */
+  csvName?: string;
   children: ReactNode;
   wide?: boolean;
 }) {
@@ -83,11 +91,25 @@ export function ChartCard({
         <div>
           <h2>{title}</h2>
           {subtitle && <p className="muted small viz-sub">{subtitle}</p>}
+          {hint && <p className="muted small viz-sub viz-hint">{hint}</p>}
         </div>
         {table && (
-          <button className="btn btn-ghost btn-small" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable}>
-            {asTable ? 'Show chart' : 'Show as table'}
-          </button>
+          <div className="viz-actions">
+            <button className="btn btn-ghost btn-small" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable}>
+              {asTable ? 'Show chart' : 'Show as table'}
+            </button>
+            {csvName && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small btn-icon"
+                title="Download this data as CSV"
+                aria-label={`Download ${title} as CSV`}
+                onClick={() => downloadCsv(csvName, table.headers, table.rows)}
+              >
+                <DownloadIcon />
+              </button>
+            )}
+          </div>
         )}
       </div>
       {asTable && table ? (
@@ -117,6 +139,33 @@ export function ChartCard({
         </div>
       ) : (
         children
+      )}
+      {/* a printed page always shows the numbers under the chart */}
+      {table && !asTable && (
+        <div className="print-only">
+          <table className="table viz-table print-table">
+            <thead>
+              <tr>
+                {table.headers.map((h, i) => (
+                  <th key={h} className={i > 0 ? 'num' : ''}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j} className={j > 0 ? 'num' : ''}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -175,7 +224,13 @@ export function LineChart({
   return (
     <div ref={ref} className="viz-plot">
       {series.length > 1 && <Legend items={series.map((s) => ({ label: s.label, slot: s.slot }))} />}
-      <svg width={width} height={height} role="img" aria-label={`${series.map((s) => s.label).join(' and ')} over time`}>
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`${series.map((s) => s.label).join(' and ')} over time`}
+      >
         <g transform={`translate(${m.left},${m.top})`}>
           {ticks.map((t) => (
             <g key={t}>
@@ -276,7 +331,7 @@ export function ColumnChart({
 
   return (
     <div ref={ref} className="viz-plot">
-      <svg width={width} height={height} role="img" aria-label={`${label} per ${granularity}`}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label} per ${granularity}`}>
         <g transform={`translate(${m.left},${m.top})`}>
           {ticks.map((t) => (
             <g key={t}>
@@ -332,45 +387,69 @@ export function HBarList({
   items,
   unit = 'reports',
   max,
+  onSelect,
+  selectHint,
 }: {
-  items: { label: string; count: number; hint?: string }[];
+  items: { label: string; count: number; hint?: string; id?: string }[];
   unit?: string;
   max?: number;
+  /** makes each row a button (e.g. to filter the page by it) */
+  onSelect?: (item: { label: string; id?: string }) => void;
+  selectHint?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const top = Math.max(1, max ?? Math.max(0, ...items.map((i) => i.count)));
   const total = items.reduce((s, i) => s + i.count, 0);
-  if (items.length === 0) return <p className="muted">No data for this period.</p>;
+  if (items.length === 0) return <p className="muted viz-empty">No reports for this period.</p>;
   return (
-    <ul className="viz-hbars">
-      {items.map((it, i) => (
-        <li
-          key={it.label}
-          onMouseEnter={() => setHover(i)}
-          onMouseLeave={() => setHover(null)}
-          title={`${it.label}: ${it.count} ${unit}${total ? ` (${Math.round((it.count / total) * 100)}%)` : ''}`}
-        >
-          <span className="viz-hlabel">
-            {it.label}
-            {it.hint && <span className="muted small"> {it.hint}</span>}
-          </span>
-          <span className="viz-htrack">
-            <span className={`viz-hbar s1 ${hover === i ? 'is-hover' : ''}`} style={{ width: `${(it.count / top) * 100}%` }} />
-            <span className="viz-hval">{it.count}</span>
-          </span>
-        </li>
-      ))}
+    <ul className={`viz-hbars${onSelect ? ' is-selectable' : ''}`}>
+      {items.map((it, i) => {
+        const share = total ? Math.round((it.count / total) * 100) : 0;
+        const tip = `${it.label}: ${it.count} ${unit}${total ? ` (${share}%)` : ''}${onSelect && selectHint ? `. ${selectHint}` : ''}`;
+        const body = (
+          <>
+            <span className="viz-hlabel">
+              {it.label}
+              {it.hint && <span className="muted small"> {it.hint}</span>}
+            </span>
+            <span className="viz-htrack">
+              <span className={`viz-hbar s1 ${hover === i ? 'is-hover' : ''}`} style={{ width: `calc((100% - 76px) * ${it.count / top})` }} />
+              <span className="viz-hval">
+                {it.count}
+                {total > 0 && it.count > 0 && <span className="viz-hshare"> {share}%</span>}
+              </span>
+            </span>
+          </>
+        );
+        return (
+          <li key={it.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} title={tip}>
+            {onSelect && it.count > 0 ? (
+              <button type="button" className="viz-hrow" onClick={() => onSelect(it)} aria-label={tip}>
+                {body}
+              </button>
+            ) : (
+              <div className="viz-hrow">{body}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
 /* ---------------------------------------------------------------- segmented bar */
 
-export function SegmentedBar({ parts }: { parts: { label: string; value: number; slot: 1 | 2 | 3 }[] }) {
+export function SegmentedBar({
+  parts,
+  onSelect,
+}: {
+  parts: { label: string; value: number; slot: 1 | 2 | 3 }[];
+  onSelect?: (label: string) => void;
+}) {
   const total = parts.reduce((s, p) => s + p.value, 0);
   const [hover, setHover] = useState<number | null>(null);
   useEffect(() => setHover(null), [total]);
-  if (total === 0) return <p className="muted">No reports in this period.</p>;
+  if (total === 0) return <p className="muted viz-empty">No reports in this period.</p>;
   return (
     <div className="viz-seg-wrap">
       <div
@@ -385,18 +464,36 @@ export function SegmentedBar({ parts }: { parts: { label: string; value: number;
             return (
               <span
                 key={p.label}
-                className={`viz-seg-part s${p.slot}`}
+                className={`viz-seg-part s${p.slot}${hover === i ? ' is-hover' : ''}${onSelect ? ' is-selectable' : ''}`}
                 style={{ flexGrow: p.value }}
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
-                title={`${p.label}: ${p.value} (${Math.round(share * 100)}%)`}
+                title={`${p.label}: ${p.value} (${Math.round(share * 100)}%)${onSelect ? '. Click to show only these' : ''}`}
+                role={onSelect ? 'button' : undefined}
+                tabIndex={onSelect ? 0 : undefined}
+                onClick={onSelect ? () => onSelect(p.label) : undefined}
+                onKeyDown={
+                  onSelect
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelect(p.label);
+                        }
+                      }
+                    : undefined
+                }
               >
                 {share >= 0.12 && <span className="viz-seg-label">{Math.round(share * 100)}%</span>}
               </span>
             );
           })}
       </div>
-      <Legend items={parts.map((p) => ({ label: `${p.label} · ${p.value}`, slot: p.slot }))} />
+      <Legend
+        items={parts.map((p) => ({
+          label: `${p.label} · ${p.value} (${Math.round((p.value / total) * 100)}%)`,
+          slot: p.slot,
+        }))}
+      />
     </div>
   );
 }

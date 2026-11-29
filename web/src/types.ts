@@ -413,6 +413,8 @@ export interface AnalyticsOverview {
     unresolved: number;
     unresolvedAfterDays: number;
   };
+  /** the same filters over the period just before (same length) */
+  previous: { from: string; to: string; submitted: number; pending: number; ongoing: number; completed: number };
   series: { keys: string[]; submitted: number[]; completed: number[] };
   byCategory: CountItem[];
   byBuilding: CountItem[];
@@ -431,9 +433,36 @@ export interface AnalyticsOverview {
     declineRate: number | null;
     completed: number;
     completionRate: number | null;
+    /** reporters' ratings given in the period */
+    rating: { average: number | null; count: number };
     completionTime: DurationStats;
   }[];
   options: { categories: { id: string; name: string }[]; buildings: string[] };
+}
+
+/** One report submitted in the period, for the spreadsheet export. */
+export interface AnalyticsReportRow {
+  id: string;
+  submittedAt: string;
+  category: string;
+  building: string;
+  floor: string;
+  room: string;
+  reporter: string;
+  reporterType: string | null;
+  status: Status;
+  priority: PriorityLevel | null;
+  linkedDuplicate: boolean;
+  formNo: string | null;
+  jobOrderNo: string | null;
+  tradeUnit: string | null;
+  technician: string | null;
+  jobOrderAt: string | null;
+  targetDate: string | null;
+  completedAt: string | null;
+  verifiedAt: string | null;
+  hoursToComplete: number | null;
+  rating: number | null;
 }
 
 export interface TechnicianAnalytics {

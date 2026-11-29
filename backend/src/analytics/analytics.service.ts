@@ -308,6 +308,8 @@ export class AnalyticsService {
       techList,
       offers,
       jobFacts,
+      prevByStatus,
+      ratings,
     ] = await Promise.all([
       this.prisma.report.groupBy({
         by: ['status'],
@@ -380,6 +382,29 @@ export class AnalyticsService {
         _count: { _all: true },
       }),
       this.jobFacts(),
+      // the same filters over the period just before, for comparison
+      this.prisma.report.groupBy({
+        by: ['status'],
+        where: {
+          ...where,
+          createdAt: {
+            gte: new Date(r.from.getTime() - r.days * 86_400_000),
+            lt: r.from,
+          },
+        },
+        _count: { _all: true },
+      }),
+      // reporters' ratings given in the period, per technician
+      this.prisma.feedback.findMany({
+        where: {
+          createdAt: { gte: r.from, lt: r.to },
+          report: { jobOrder: { technicianId: { not: null } } },
+        },
+        select: {
+          rating: true,
+          report: { select: { jobOrder: { select: { technicianId: true } } } },
+        },
+      }),
     ]);
 
     const count = (rows: { _count: { _all: number } }[]) =>
@@ -415,6 +440,20 @@ export class AnalyticsService {
     ) => b.count - a.count || a.label.localeCompare(b.label);
 
     const total = count(byStatus);
+    const prevN = (list: Status[]) =>
+      count(prevByStatus.filter((x) => list.includes(x.status)));
+    const prevFrom = new Date(r.from.getTime() - r.days * 86_400_000);
+    // local days of the previous period (r.from is local midnight)
+    const dayOf = (d: Date) =>
+      new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+    const ratingOf = (techId: string) => {
+      const mine = ratings.filter(
+        (x) => x.report.jobOrder?.technicianId === techId,
+      );
+      if (mine.length === 0) return { average: null, count: 0 };
+      const avg = mine.reduce((sum, x) => sum + x.rating, 0) / mine.length;
+      return { average: Math.round(avg * 10) / 10, count: mine.length };
+    };
     return {
       range: {
         from: r.fromDay,
@@ -436,6 +475,14 @@ export class AnalyticsService {
         verified: statusN([Status.CLOSED]),
         unresolved,
         unresolvedAfterDays: UNRESOLVED_AFTER_DAYS,
+      },
+      previous: {
+        from: dayOf(prevFrom),
+        to: dayOf(new Date(r.from.getTime() - 86_400_000)),
+        submitted: count(prevByStatus),
+        pending: prevN(GROUPS.pending),
+        ongoing: prevN(GROUPS.ongoing),
+        completed: prevN(GROUPS.completed),
       },
       byStatus: Object.fromEntries(
         byStatus.map((s) => [s.status, s._count._all]),
@@ -523,6 +570,7 @@ export class AnalyticsService {
               acc.filter((f) => DONE.includes(f.status)).length,
               acc.length,
             ),
+            rating: ratingOf(t.id),
             completionTime: durationStats(
               done.map(
                 (f) =>
@@ -539,6 +587,87 @@ export class AnalyticsService {
             a.fullName.localeCompare(b.fullName),
         ),
       options: { categories, buildings: buildings.map((b) => b.building) },
+    };
+  }
+
+  // ------------------------------------------------------------ export
+
+  // One row per report submitted in the period (same filters as the
+  // overview), for the spreadsheet export.
+  async reportRows(q: OverviewQueryDto) {
+    const r = resolveRange(q.from, q.to);
+    const rows = await this.prisma.report.findMany({
+      where: {
+        categoryId: q.categoryId,
+        location: q.building ? { building: q.building } : undefined,
+        createdAt: { gte: r.from, lt: r.to },
+        status: q.status ? { in: GROUPS[q.status] } : undefined,
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 5000,
+      select: {
+        id: true,
+        createdAt: true,
+        status: true,
+        priority: true,
+        duplicateOfId: true,
+        category: { select: { name: true } },
+        location: { select: { building: true, floor: true, room: true } },
+        reporter: { select: { fullName: true, userType: true } },
+        jobOrderForm: { select: { formNo: true } },
+        feedback: { select: { rating: true } },
+        jobOrder: {
+          select: {
+            jobOrderNo: true,
+            status: true,
+            createdAt: true,
+            targetDate: true,
+            verifiedAt: true,
+            technician: { select: { fullName: true } },
+            tradeUnit: { select: { name: true } },
+          },
+        },
+        logs: {
+          where: { newStatus: Status.COMPLETED, oldStatus: { not: Status.COMPLETED } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    });
+    return {
+      range: { from: r.fromDay, to: r.toDay },
+      truncated: rows.length === 5000,
+      rows: rows.map((x) => {
+        const job = x.jobOrder && x.jobOrder.status !== Status.CANCELLED ? x.jobOrder : null;
+        const completedAt =
+          DONE.includes(x.status) && x.logs[0] ? x.logs[0].createdAt : null;
+        return {
+          id: x.id,
+          submittedAt: x.createdAt,
+          category: x.category.name,
+          building: x.location.building,
+          floor: x.location.floor,
+          room: x.location.room,
+          reporter: x.reporter.fullName,
+          reporterType: x.reporter.userType,
+          status: x.status,
+          priority: x.priority,
+          linkedDuplicate: Boolean(x.duplicateOfId),
+          formNo: x.jobOrderForm?.formNo ?? null,
+          jobOrderNo: job?.jobOrderNo ?? null,
+          tradeUnit: job?.tradeUnit.name ?? null,
+          technician: job?.technician?.fullName ?? null,
+          jobOrderAt: job?.createdAt ?? null,
+          targetDate: job?.targetDate ?? null,
+          completedAt,
+          verifiedAt: job?.verifiedAt ?? null,
+          hoursToComplete: completedAt
+            ? Math.round(((completedAt.getTime() - x.createdAt.getTime()) / 3_600_000) * 10) / 10
+            : null,
+          rating: x.feedback?.rating ?? null,
+        };
+      }),
     };
   }
 }

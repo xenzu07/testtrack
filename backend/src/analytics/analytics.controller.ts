@@ -36,6 +36,12 @@ export class AnalyticsController {
   }
 
   @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Get('reports')
+  reports(@Query() q: OverviewQueryDto) {
+    return this.analytics.reportRows(q);
+  }
+
+  @Roles(Role.COORDINATOR, Role.ADMIN)
   @Get('technicians/:id')
   technician(
     @Param('id', ParseUUIDPipe) id: string,

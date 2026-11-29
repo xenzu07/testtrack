@@ -10,7 +10,11 @@ import {
   formatHours,
   pct,
 } from "../charts";
-import { PeriodFilter, rangeQuery } from "./AnalyticsPage";
+import { PeriodFilter, exportedLine, periodText, rangeQuery } from "./AnalyticsPage";
+import { useAuth } from "../auth";
+import { ExportMenu } from "../ExportMenu";
+import { downloadCsv, downloadXlsx, fileStem } from "../export";
+import type { Cell, Sheet } from "../export";
 import type { TechnicianAnalytics } from "../types";
 
 const ANSWER: Record<string, string> = {
@@ -20,7 +24,36 @@ const ANSWER: Record<string, string> = {
   CANCELLED: "Withdrawn",
 };
 
+const HISTORY_HEADERS = [
+  "Job order",
+  "Job order status",
+  "Issue type",
+  "Location",
+  "Priority",
+  "Answer",
+  "Decline reason",
+  "Offered",
+  "Answered",
+  "Completed",
+  "Hours to complete",
+];
+
+const historyRow = (h: TechnicianAnalytics["history"][number]): Cell[] => [
+  h.jobOrder.jobOrderNo,
+  h.jobOrder.status.replace("_", " ").toLowerCase(),
+  h.jobOrder.report.category.name,
+  locationText(h.jobOrder.report.location),
+  h.jobOrder.report.priority,
+  ANSWER[h.status] ?? h.status,
+  h.declineReason,
+  { dt: h.assignedAt },
+  h.respondedAt ? { dt: h.respondedAt } : null,
+  h.completedAt ? { dt: h.completedAt } : null,
+  h.hoursToComplete,
+];
+
 export default function TechnicianAnalyticsPage() {
+  const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<TechnicianAnalytics | null>(null);
@@ -50,10 +83,59 @@ export default function TechnicianAnalyticsPage() {
   if (!data) return <p className="muted">Loading...</p>;
   const g = data.range.granularity;
   const j = data.jobs;
+  const name = data.technician.fullName;
+  const stem = fileStem(`${name} performance`, data.range.from, data.range.to);
+  const round1 = (h: number | null) => (h === null ? null : Math.round(h * 10) / 10);
+
+  const sheets = (): Sheet[] => [
+    {
+      name: "Summary",
+      intro: [
+        `${name}: performance`,
+        `${data.technician.tradeUnit?.name ?? "No trade unit"} · ${periodText(data.range.from, data.range.to)}`,
+        exportedLine(user?.fullName),
+      ],
+      headers: ["Measure", "Value", "How it is counted"],
+      widths: [34, 12, 60],
+      rows: [
+        ["Jobs completed", j.completed, "Jobs whose work was completed in the period"],
+        ["Offers", data.offers.total, "Jobs offered in the period"],
+        ["Accepted", data.offers.accepted, ""],
+        ["Declined", data.offers.declined, ""],
+        ["Waiting for reply", data.offers.waiting, ""],
+        ["Withdrawn", data.offers.withdrawn, ""],
+        ["Active now", j.active, "Jobs assigned right now (any period)"],
+        ["Completion rate (%)", j.completionRate === null ? null : Math.round(j.completionRate * 100), "Of the jobs accepted in the period, the share now completed"],
+        ["Average time to complete (hours)", round1(j.completionTime.avgHours), "From accepting the job to completing it"],
+        ["Median time to complete (hours)", round1(j.completionTime.medianHours), ""],
+        ["Reporter rating (1-5)", data.rating.average, `${data.rating.count} ratings in the period`],
+        ["Reporter rating, all time (1-5)", data.rating.allTimeAverage, `${data.rating.allTimeCount} ratings`],
+      ],
+    },
+    {
+      name: "Over time",
+      intro: ["Jobs accepted and completed", `Per ${g} · ${periodText(data.range.from, data.range.to)}`],
+      headers: [g === "day" ? "Day" : g === "week" ? "Week starting" : "Month starting", "Accepted", "Completed"],
+      rows: data.series.keys.map((k, i) => [{ day: k }, data.series.accepted[i], data.series.completed[i]]),
+    },
+    {
+      name: "Job history",
+      intro: ["Job history", "Latest 50 assignments, any period"],
+      headers: HISTORY_HEADERS,
+      rows: data.history.map(historyRow),
+    },
+  ];
 
   return (
-    <div>
+    <div className="analytics">
       <Breadcrumb parent="Technicians" to="/technicians" current={data.technician.fullName} />
+      <div className="print-only print-head">
+        <h1>{name}: performance</h1>
+        <p>
+          {data.technician.tradeUnit?.name ?? "No trade unit"} · {periodText(data.range.from, data.range.to)}
+        </p>
+        <p className="muted">{exportedLine(user?.fullName)}</p>
+      </div>
       <div className="page-head" style={{ marginTop: 8 }}>
         <div>
           <h1>{data.technician.fullName}</h1>
@@ -65,6 +147,32 @@ export default function TechnicianAnalyticsPage() {
             {bucketLabel(data.range.from, "day", true)} to{" "}
             {bucketLabel(data.range.to, "day", true)}
           </p>
+        </div>
+        <div className="page-actions">
+          <ExportMenu
+            options={[
+              {
+                label: "Excel workbook (.xlsx)",
+                hint: "Summary, jobs over time and job history",
+                icon: "sheet",
+                run: () => downloadXlsx(stem, sheets()),
+              },
+              {
+                label: "Job history (.csv)",
+                hint: "The latest 50 assignments",
+                icon: "csv",
+                run: () => downloadCsv(`${stem}_jobs`, HISTORY_HEADERS, data.history.map(historyRow)),
+              },
+              {
+                label: "Print or save as PDF",
+                hint: "A clean printable page",
+                icon: "print",
+                run: () => {
+                  setTimeout(() => window.print(), 50);
+                },
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -132,6 +240,7 @@ export default function TechnicianAnalyticsPage() {
       <ChartCard
         title="Jobs completed over time"
         subtitle={`Per ${g}; the table view also lists jobs accepted`}
+        csvName={`${stem}_over-time`}
         table={{
           headers: [
             g === "day" ? "Day" : g === "week" ? "Week of" : "Month",
