@@ -7,6 +7,9 @@
 | Database and photos | Supabase (already live) | nothing to do |
 | Mobile app | Android APK | built with the API address |
 
+Live now: API https://facilitrack-api.onrender.com, dashboard https://testtrack-facilitrack.vercel.app,
+both deployed automatically on every push to `polished_system`.
+
 ## 1. API on Render
 
 1. Render dashboard: **New > Blueprint**, connect the GitHub repo, pick branch `polished_system`.
@@ -31,8 +34,14 @@ cd mobile
 flutter build apk --release --dart-define=API_URL=https://<your-service>.onrender.com
 ```
 
-The APK is at `mobile/build/app/outputs/flutter-apk/app-release.apk`. Users can still change the
-server address on the login screen (Server settings).
+The APK is at `mobile/build/app/outputs/flutter-apk/app-release.apk`. The server address can still
+be changed in the app: long-press the logo on the sign-in screen.
+
+## Database changes
+
+Render and local development use the same Supabase database. A deploy does not change the
+database: when a release needs new columns, run the matching `npm run db:*` script from
+`backend` (see `prisma/sql`) before or right after pushing.
 
 ## Test accounts
 
