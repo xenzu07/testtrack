@@ -1,35 +1,24 @@
 import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { printSummary, syncLocations } from './location-sync';
+import { CATEGORIES, TRADE_UNITS } from './categories-data';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  const unitNames = ['Electrical','Carpentry','Plumbing','Welding','Masonry','Painting','Mechanical','Utility'];
+  const unitNames = TRADE_UNITS;
   const units: Record<string, string> = {};
   for (const name of unitNames) {
     const u = await prisma.tradeUnit.upsert({ where: { name }, update: {}, create: { name } });
     units[name] = u.id;
   }
 
-  // category -> trade unit (your routing rules; confirm with GSO later)
-  const cats: [string, string][] = [
-    ['Faulty Lighting', 'Electrical'],
-    ['Faulty Wiring / Outlet', 'Electrical'],
-    ['Broken Fan / Aircon', 'Mechanical'],
-    ['Water Leak', 'Plumbing'],
-    ['Clogged Toilet / Drain', 'Plumbing'],
-    ['Damaged Chair / Table', 'Carpentry'],
-    ['Broken Door / Window', 'Carpentry'],
-    ['Cracked Wall / Ceiling', 'Masonry'],
-    ['Peeling Paint / Mold', 'Painting'],
-    ['Damaged Gate / Railing', 'Welding'],
-    ['Cleaning / Grounds', 'Utility'],
-  ];
-  for (const [name, unit] of cats) {
+  // report categories -> trade unit and severity (prisma/categories-data.ts;
+  // an existing database is updated with npm run categories:update)
+  for (const c of CATEGORIES) {
     await prisma.issueCategory.upsert({
-      where: { name }, update: {},
-      create: { name, defaultTradeUnitId: units[unit] },
+      where: { name: c.name }, update: {},
+      create: { name: c.name, defaultTradeUnitId: units[c.unit], severity: c.severity },
     });
   }
 

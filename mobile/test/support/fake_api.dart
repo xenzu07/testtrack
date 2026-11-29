@@ -239,17 +239,19 @@ final notifications = {
 final options = {
   'categories': [
     for (final c in [
-      'Faulty Lighting',
-      'Faulty Wiring / Outlet',
-      'Broken Fan / Aircon',
-      'Water Leak',
-      'Clogged Toilet / Drain',
-      'Damaged Chair / Table',
-      'Broken Door / Window',
-      'Cracked Wall / Ceiling',
-      'Peeling Paint / Mold',
-      'Damaged Gate / Railing',
-      'Cleaning / Grounds',
+      // the current list (backend/prisma/categories-data.ts)
+      'Electrical (Lights, Outlets, Wiring)',
+      'Plumbing (Leaks, Toilets, Drains)',
+      'No Water Supply',
+      'Doors, Windows & Furniture',
+      'Aircon & Fans',
+      'Walls, Ceilings & Floors',
+      'Paint & Mold',
+      'Gates, Railings & Metal Works',
+      'Cleaning & Grounds',
+      'Pests (Termites, Rodents, Insects)',
+      'Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)',
+      'Other (Not Listed)',
     ])
       {'id': c, 'name': c, 'defaultTradeUnit': {'id': 'u1', 'name': 'Electrical'}},
   ],

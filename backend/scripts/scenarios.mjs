@@ -87,8 +87,8 @@ async function main() {
 
   const opts = (await call(student, 'GET', '/reports/options')).data;
   const cat = (name) => opts.categories.find((c) => c.name === name);
-  const leak = cat('Water Leak');
-  const lighting = cat('Faulty Lighting');
+  const leak = cat('Plumbing (Leaks, Toilets, Drains)');
+  const lighting = cat('Electrical (Lights, Outlets, Wiring)');
   const [loc1, loc2] = opts.locations;
   // a fresh room each run, so reports left from earlier runs don't match
   const loc3 = opts.locations[10 + Math.floor(Math.random() * (opts.locations.length - 10))];
@@ -345,7 +345,7 @@ async function main() {
   /* ------------------------------------------------ S6: the 5-job limit */
   {
     const mech = await login('mechanic@test.com');
-    const fan = cat('Broken Fan / Aircon');
+    const fan = cat('Aircon & Fans');
     const before = (await call(coord, 'GET', `/job-orders/technicians?tradeUnitId=${fan.defaultTradeUnit.id}`)).data
       .find((t) => t.id === ids['mechanic@test.com']).workload.active;
     const room = 5 - before; // jobs left before the limit

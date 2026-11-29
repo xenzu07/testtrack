@@ -61,16 +61,29 @@ void main() {
 
   group('category tiles', () {
     test('short labels as on the tiles', () {
+      expect(shortCategory('Electrical (Lights, Outlets, Wiring)'), 'Electrical');
+      expect(shortCategory('Plumbing (Leaks, Toilets, Drains)'), 'Plumbing');
+      expect(shortCategory('Doors, Windows & Furniture'), 'Doors & Furniture');
+      expect(shortCategory('Walls, Ceilings & Floors'), 'Walls & Ceilings');
+      expect(shortCategory('Gates, Railings & Metal Works'), 'Gates & Metal');
+      expect(shortCategory('Pests (Termites, Rodents, Insects)'), 'Pests');
+      expect(shortCategory('Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)'), 'Safety Equipment');
+      expect(shortCategory('Other (Not Listed)'), 'Other');
+      expect(shortCategory('Aircon & Fans'), 'Aircon & Fans');
+      // older names still read well
       expect(shortCategory('Faulty Wiring / Outlet'), 'Wiring / Outlet');
-      expect(shortCategory('Broken Fan / Aircon'), 'Fan / Aircon');
       expect(shortCategory('Cleaning / Grounds'), 'Cleaning');
-      expect(shortCategory('Water Leak'), 'Water Leak');
     });
 
     test('icons and colours per category', () {
-      expect(categoryLook('Water Leak').icon, V2Icons.drop);
-      expect(categoryLook('Damaged Chair / Table').icon, V2Icons.chair);
-      expect(categoryLook('Faulty Lighting').icon, V2Icons.bolt);
+      expect(categoryLook('Electrical (Lights, Outlets, Wiring)').icon, V2Icons.bolt);
+      expect(categoryLook('Plumbing (Leaks, Toilets, Drains)').icon, V2Icons.drop);
+      expect(categoryLook('No Water Supply').icon, V2Icons.drop);
+      expect(categoryLook('Doors, Windows & Furniture').icon, V2Icons.door);
+      expect(categoryLook('Pests (Termites, Rodents, Insects)').icon, V2Icons.bug);
+      // says "Emergency Lights" but is safety equipment, not electrical
+      expect(categoryLook('Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)').icon, V2Icons.shield);
+      expect(categoryLook('Other (Not Listed)').icon, V2Icons.wrench);
     });
   });
 

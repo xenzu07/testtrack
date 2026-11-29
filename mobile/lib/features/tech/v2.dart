@@ -341,6 +341,9 @@ class V2Icons {
       '<rect x="3" y="3" width="15" height="6" rx="1.5"/><path d="M18 6h3v5H11v4"/><rect x="9" y="15" width="4" height="6" rx="1"/>';
   static const gate = '<path d="M4 21V5M20 21V5M4 9h16M4 15h16M9 9v6M14 9v6"/>';
   static const broom = '<path d="m14 4 6 6M9 13l-5 7h7l5-7M12 10l5 5"/>';
+  static const bug =
+      '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M8 12H4M20 12h-4M8 17l-3 2M16 17l3 2M8 8 5 6M16 8l3-2M10 6l-1-3M14 6l1-3"/>';
+  static const shield = '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M9 12l2 2 4-4"/>';
   static const image =
       '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 15-4.5-4.5L7 19"/>';
   static const list =
@@ -409,29 +412,34 @@ class V2Icon extends StatelessWidget {
   const vio = Color(0xFF7B55D9),
       tea = Color(0xFF12927A),
       gry = Color(0xFF4F6258);
-  if (n.contains('light') || n.contains('wiring') || n.contains('outlet')) {
+  if (n.contains('safety') || n.contains('extinguisher') || n.contains('exit sign')) {
+    return (icon: V2Icons.shield, color: const Color(0xFFD6456A));
+  }
+  if (n.contains('pest') || n.contains('termite') || n.contains('rodent') || n.contains('insect')) {
+    return (icon: V2Icons.bug, color: tea);
+  }
+  if (n.contains('no water') || n.contains('water supply')) {
+    return (icon: V2Icons.drop, color: tea);
+  }
+  if (n.contains('electric') || n.contains('light') || n.contains('wiring') || n.contains('outlet')) {
     return (icon: V2Icons.bolt, color: org);
   }
   if (n.contains('fan') || n.contains('aircon')) {
     return (icon: V2Icons.fan, color: blu);
   }
-  if (n.contains('leak')) return (icon: V2Icons.drop, color: pnk);
-  if (n.contains('toilet') || n.contains('drain')) {
+  if (n.contains('plumbing') || n.contains('leak') || n.contains('toilet') || n.contains('drain')) {
     return (icon: V2Icons.drop, color: blu);
   }
-  if (n.contains('chair') || n.contains('table')) {
-    return (icon: V2Icons.chair, color: vio);
-  }
-  if (n.contains('door') || n.contains('window')) {
+  if (n.contains('door') || n.contains('window') || n.contains('furniture') || n.contains('chair') || n.contains('table')) {
     return (icon: V2Icons.door, color: vio);
   }
-  if (n.contains('wall') || n.contains('ceiling')) {
+  if (n.contains('wall') || n.contains('ceiling') || n.contains('floor')) {
     return (icon: V2Icons.wall, color: org);
   }
   if (n.contains('paint') || n.contains('mold')) {
     return (icon: V2Icons.roller, color: pnk);
   }
-  if (n.contains('gate') || n.contains('railing')) {
+  if (n.contains('gate') || n.contains('railing') || n.contains('metal')) {
     return (icon: V2Icons.gate, color: gry);
   }
   if (n.contains('clean') || n.contains('ground')) {
@@ -440,14 +448,21 @@ class V2Icon extends StatelessWidget {
   return (icon: V2Icons.wrench, color: gry);
 }
 
-/// "Wiring / Outlet" from "Faulty Wiring / Outlet": the tile label.
+/// The tile label: the category without its examples, e.g. "Electrical" from
+/// "Electrical (Lights, Outlets, Wiring)", "Doors & Furniture" from
+/// "Doors, Windows & Furniture".
 String shortCategory(String name) {
-  var n = name.replaceFirst(
-    RegExp(r'^(Faulty|Broken|Damaged|Clogged|Cracked|Peeling)\s+'),
-    '',
-  );
+  const short = {
+    'Doors, Windows & Furniture': 'Doors & Furniture',
+    'Walls, Ceilings & Floors': 'Walls & Ceilings',
+    'Gates, Railings & Metal Works': 'Gates & Metal',
+    'Other (Not Listed)': 'Other',
+  };
+  if (short.containsKey(name)) return short[name]!;
+  // older names: "Faulty Wiring / Outlet" -> "Wiring / Outlet"
+  var n = name.replaceFirst(RegExp(r'^(Faulty|Broken|Damaged|Clogged|Cracked|Peeling)\s+'), '');
+  n = n.replaceFirst(RegExp(r'\s*\(.*\)\s*$'), '');
   if (n.startsWith('Cleaning')) n = 'Cleaning';
-  if (n == 'Lighting') return 'Lighting';
   return n;
 }
 

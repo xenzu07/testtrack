@@ -386,7 +386,7 @@ void main() {
         await _tap(t, find.text('Choose building'));
         await _tap(t, find.text('New Building'));
         await _tap(t, find.text('Next'));
-        await _tap(t, find.text('Wiring / Outlet'));
+        await _tap(t, find.text('Electrical'));
         await _reveal(t, find.byType(TextField));
         await t.enterText(find.byType(TextField).first, 'The outlet sparks and smells burnt since this morning.');
         await _settle(t);
