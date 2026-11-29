@@ -42,6 +42,8 @@ bool needsYou(Map r) => needsRating(r) || formReturned(r) || formMissing(r);
 
 /// The report's status as a dot and words, in the reporter's terms.
 StatusDot reportStatus(Map r, {bool withTarget = false}) {
+  // finished and moved out of My Reports
+  if (r['archivedAt'] != null) return const StatusDot('Archived', StKind.neutral);
   // handled with an earlier report of the same problem
   if (r['duplicateOfId'] != null) return const StatusDot('Linked', StKind.tech);
   final target = activeJob(r)?['targetDate'];

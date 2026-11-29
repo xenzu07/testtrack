@@ -70,7 +70,12 @@ export default function FormDetailPage() {
 
   return (
     <div>
-      <Breadcrumb parent="Forms" to="/forms" current={form.formNo} />
+      <Breadcrumb
+        parent="Forms"
+        to="/forms"
+        middle={form.archivedAt ? { label: 'Archive', to: '/forms?view=archived' } : undefined}
+        current={form.formNo}
+      />
       <div className="page-head" style={{ marginTop: 8 }}>
         <div>
           <h1>
@@ -82,8 +87,7 @@ export default function FormDetailPage() {
           </p>
         </div>
         <div className="head-badges">
-          <FormStatusBadge status={form.status} />
-          {form.archivedAt && <span className="badge f-ARCHIVED">Archived</span>}
+          {form.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <FormStatusBadge status={form.status} />}
         </div>
       </div>
 

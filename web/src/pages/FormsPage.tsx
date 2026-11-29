@@ -4,7 +4,7 @@ import { api, errorMessage } from '../api';
 import { ArchiveAcceptedNote, ArchiveSwitch, useArchiveInfo } from '../archive';
 import { PRIORITIES, PRIORITY_FROM_URGENCY, PRIORITY_LABEL, formatDateTime, timeAgo } from '../format';
 import { useRealtime } from '../socket';
-import { ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
+import { Breadcrumb, ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
 import type { FormStatus, JobOrderFormView, PriorityLevel } from '../types';
 
 const STATUSES: FormStatus[] = ['SUBMITTED', 'RECEIVED', 'RETURNED', 'APPROVED'];
@@ -90,7 +90,8 @@ export default function FormsPage() {
 
   return (
     <div>
-      <div className="page-head">
+      {archived && <Breadcrumb parent="Forms" to="/forms" current="Archive" />}
+      <div className="page-head" style={archived ? { marginTop: 8 } : undefined}>
         <div>
           <h1>{archived ? 'Archived forms' : 'Job Order Forms'}</h1>
           <p className="muted subtitle">
@@ -211,7 +212,7 @@ export default function FormsPage() {
                     <UrgencyAsPriority urgency={f.urgency} />
                   </td>
                   <td data-label="Status">
-                    <FormStatusBadge status={f.status} />
+                    {f.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <FormStatusBadge status={f.status} />}
                   </td>
                   <td data-label="Job order">
                     {f.report?.jobOrder && f.report.jobOrder.status !== 'CANCELLED' ? f.report.jobOrder.jobOrderNo : <span className="muted">Not yet issued</span>}

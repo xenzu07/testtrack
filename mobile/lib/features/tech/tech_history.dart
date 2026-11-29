@@ -164,7 +164,11 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
     } else {
       final done = h['completedAt'] ?? h['respondedAt'];
       when = [shortLocalDay(done), if (hours != null) daysText(hours)].join(' · ');
-      status = jo['status'] == 'CLOSED' ? const StatusDot('Closed', StKind.done) : const StatusDot('Checking', StKind.check);
+      status = widget.archived
+          ? const StatusDot('Archived', StKind.neutral)
+          : jo['status'] == 'CLOSED'
+              ? const StatusDot('Closed', StKind.done)
+              : const StatusDot('Checking', StKind.check);
     }
 
     return InkWell(

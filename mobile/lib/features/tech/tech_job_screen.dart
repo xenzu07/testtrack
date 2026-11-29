@@ -31,6 +31,8 @@ Widget jobStatus(Map job, {bool long = true}) {
     case 'COMPLETED':
       return const StatusDot('Waiting for the GSO check', StKind.check);
     case 'CLOSED':
+      // finished and moved out of History
+      if ((job['report'] as Map?)?['archivedAt'] != null) return const StatusDot('Archived', StKind.neutral);
       return const StatusDot('Closed', StKind.done);
     case 'CANCELLED':
       return const StatusDot('Cancelled', StKind.neutral);

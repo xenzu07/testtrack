@@ -32,11 +32,28 @@ export function PriorityBadge({
 }
 
 // parent page as a small chip, the current page as plain text
-export function Breadcrumb({ parent, to, current }: { parent: string; to: string; current: string }) {
+export function Breadcrumb({
+  parent,
+  to,
+  current,
+  middle,
+}: {
+  parent: string;
+  to: string;
+  current: string;
+  /** a step between the parent and this page, e.g. the archive */
+  middle?: { label: string; to: string };
+}) {
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
       <Link to={to}>{parent}</Link>
       <span className="sep" aria-hidden="true">/</span>
+      {middle && (
+        <>
+          <Link to={middle.to}>{middle.label}</Link>
+          <span className="sep" aria-hidden="true">/</span>
+        </>
+      )}
       <span aria-current="page">{current}</span>
     </nav>
   );

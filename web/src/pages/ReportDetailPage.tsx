@@ -145,8 +145,9 @@ export default function ReportDetailPage() {
   return (
     <div>
       <Breadcrumb
-        parent={hasJob ? 'Job Orders' : 'Pending Reports'}
-        to={hasJob ? '/job-orders' : '/queue'}
+        middle={report.archivedAt ? { label: 'Archive', to: '/job-orders?view=archived' } : undefined}
+        parent={hasJob || report.archivedAt ? 'Job Orders' : 'Pending Reports'}
+        to={hasJob || report.archivedAt ? '/job-orders' : '/queue'}
         current={report.category.name}
       />
       <div className="page-head" style={{ marginTop: 8 }}>
@@ -158,9 +159,9 @@ export default function ReportDetailPage() {
           </p>
         </div>
         <div className="head-badges">
-          <StatusBadge status={report.status} />
+          {/* an archived report is finished: "Archived" says it all */}
+          {report.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <StatusBadge status={report.status} />}
           {report.duplicateOfId && <Flag kind="info">Duplicate</Flag>}
-          {report.archivedAt && <span className="badge f-ARCHIVED">Archived</span>}
           {job && hasJob && isOverdue(job) && <Flag kind="danger">Overdue</Flag>}
           <PriorityBadge priority={report.priority} />
         </div>

@@ -14,16 +14,7 @@ import {
   priorityRank,
   statusLabel,
 } from '../format';
-import {
-  AssignmentFlag,
-  ErrorBox,
-  FilterTabs,
-  Flag,
-  PriorityBadge,
-  QuickFilters,
-  RefreshButton,
-  StatusBadge,
-} from '../ui';
+import { Breadcrumb, AssignmentFlag, ErrorBox, FilterTabs, Flag, PriorityBadge, QuickFilters, RefreshButton, StatusBadge } from '../ui';
 import type { JobOrder, Status } from '../types';
 import { useRealtime } from '../socket';
 
@@ -133,7 +124,8 @@ export default function JobOrdersPage() {
 
   return (
     <div>
-      <div className="page-head">
+      {archived && <Breadcrumb parent="Job Orders" to="/job-orders" current="Archive" />}
+      <div className="page-head" style={archived ? { marginTop: 8 } : undefined}>
         <div>
           <h1>{archived ? 'Archived job orders' : 'Job Orders'}</h1>
           <p className="muted subtitle">
@@ -266,7 +258,7 @@ export default function JobOrdersPage() {
                       <PriorityBadge priority={j.report.priority} />
                     </td>
                     <td data-label="Status">
-                      <StatusBadge status={j.status} />
+                      {archived ? <span className="badge f-ARCHIVED">Archived</span> : <StatusBadge status={j.status} />}
                     </td>
                     <td data-label="Technician">
                       {j.technician?.fullName ?? <span className="muted">No technician</span>}
