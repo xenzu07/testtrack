@@ -24,6 +24,7 @@ import {
 } from '../ui';
 import type { PriorityLevel, Report, ReportOptions, Status } from '../types';
 import { useRealtime } from '../socket';
+import { useNavSection } from '../navSection';
 
 type Sort = 'priority' | 'newest' | 'oldest' | 'activity';
 type TriageFlag = '' | 'review' | 'duplicate';
@@ -31,6 +32,7 @@ type TriageFlag = '' | 'review' | 'duplicate';
 export default function ReportsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  useNavSection('/overview'); // reached from the Overview tiles
   const [reports, setReports] = useState<Report[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);

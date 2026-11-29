@@ -32,6 +32,7 @@ import type {
   TradeUnit,
 } from '../types';
 import { useRealtime } from '../socket';
+import { useNavSection } from '../navSection';
 import { DuplicatesPanel, PriorityPanel, RecommendationBox } from './report-triage';
 import { ArchiveIcon, useArchiveInfo } from '../archive';
 
@@ -75,6 +76,10 @@ export default function ReportDetailPage() {
   const [tradeUnits, setTradeUnits] = useState<TradeUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // sidebar: Pending Reports until it has a job order (or is archived), then Job Orders
+  useNavSection(
+    report ? (report.jobOrder && !report.duplicateOfId) || report.archivedAt ? '/job-orders' : '/queue' : null,
+  );
 
   const load = useCallback(async () => {
     setError(null);

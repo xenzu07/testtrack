@@ -12,6 +12,7 @@ import {
 } from "../charts";
 import { PeriodFilter, exportedLine, periodText, rangeQuery } from "./AnalyticsPage";
 import { useAuth } from "../auth";
+import { useNavSection } from "../navSection";
 import { ExportMenu } from "../ExportMenu";
 import { downloadCsv, downloadXlsx, fileStem } from "../export";
 import type { Cell, Sheet } from "../export";
@@ -54,6 +55,7 @@ const historyRow = (h: TechnicianAnalytics["history"][number]): Cell[] => [
 
 export default function TechnicianAnalyticsPage() {
   const { user } = useAuth();
+  useNavSection("/technicians"); // its breadcrumb is Technicians
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<TechnicianAnalytics | null>(null);

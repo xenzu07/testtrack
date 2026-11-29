@@ -6,6 +6,7 @@ import { useLiveStatus } from './socket';
 import AccountMenu from './AccountMenu';
 import Toasts from './Toasts';
 import { NotificationBell, NotificationsProvider } from './notifications';
+import { NavSectionProvider, useCurrentNavSection } from './navSection';
 
 // 24px line icons, drawn with currentColor
 const ICONS: Record<string, ReactNode> = {
@@ -57,7 +58,17 @@ function LiveStatus() {
 }
 
 export default function Layout() {
+  return (
+    <NavSectionProvider>
+      <Shell />
+    </NavSectionProvider>
+  );
+}
+
+function Shell() {
   const { user } = useAuth();
+  // a page may say which item it belongs to (see navSection.tsx)
+  const section = useCurrentNavSection();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
@@ -67,7 +78,11 @@ export default function Layout() {
   if (!user) return <Navigate to="/login" replace />;
 
   const link = (to: string, label: string, icon: string) => (
-    <NavLink to={to}>
+    <NavLink
+      to={to}
+      className={({ isActive }) => ((section ? section === to : isActive) ? 'active' : undefined)}
+      aria-current={(section ? section === to : undefined) ? 'page' : undefined}
+    >
       <Icon name={icon} />
       {label}
     </NavLink>
