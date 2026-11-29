@@ -29,8 +29,6 @@ export const TRIAGE_STATUSES: Status[] = ['SUBMITTED', 'UNDER_REVIEW'];
 export const isTriageReport = (r: { status: Status; jobOrder?: unknown }) =>
   !r.jobOrder && TRIAGE_STATUSES.includes(r.status);
 
-export const URGENCIES: Urgency[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-
 // Urgency and priority are one system-set level; signed forms store it as an
 // urgency word, shown here as the matching priority.
 export const PRIORITY_FROM_URGENCY: Record<Urgency, PriorityLevel> = {
@@ -45,10 +43,6 @@ export function statusLabel(s: string): string {
     .split('_')
     .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
     .join(' ');
-}
-
-export function urgencyLabel(u: string): string {
-  return u.charAt(0) + u.slice(1).toLowerCase();
 }
 
 export function formatDateTime(iso: string): string {

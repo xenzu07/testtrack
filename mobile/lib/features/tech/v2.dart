@@ -6,6 +6,7 @@
 // while the rest of the app keeps its own theme.
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -1700,7 +1701,7 @@ class MBody extends StatelessWidget {
     final list = ListView(
       padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
       physics: const AlwaysScrollableScrollPhysics(),
-      cacheExtent: buildAll ? 100000 : null,
+      scrollCacheExtent: buildAll ? const ScrollCacheExtent.pixels(100000) : null,
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) const SizedBox(height: 16),

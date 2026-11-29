@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/realtime.dart';
 import '../../core/theme.dart';
-import '../auth/account_menu.dart' show ChangePasswordDialog;
+import '../auth/change_password.dart';
 import '../auth/auth_provider.dart';
 import '../notifications/notifications.dart';
 import '../tech/tech_job_screen.dart' show timeAgoShort;

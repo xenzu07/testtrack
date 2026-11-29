@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/realtime.dart';
-import '../../core/ui.dart' show isOverdue, priorityRank;
+import '../../core/job_rules.dart';
 import '../auth/auth_provider.dart';
 import '../notifications/notifications.dart';
 import 'tech_history.dart';

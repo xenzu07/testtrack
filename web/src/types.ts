@@ -247,23 +247,6 @@ export interface PriorityDetails {
   }[];
 }
 
-export interface ReportSummary {
-  id: string;
-  status: Status;
-  description: string;
-  createdAt: string;
-  category: { id: string; name: string };
-  location: Location;
-  reporter?: { fullName: string };
-  jobOrder: {
-    id: string;
-    jobOrderNo: string;
-    status: Status;
-    assignmentStatus: AssignmentStatus | null;
-    technician: { id: string; fullName: string } | null;
-  } | null;
-}
-
 export interface RankedTechnician {
   id: string;
   fullName: string;

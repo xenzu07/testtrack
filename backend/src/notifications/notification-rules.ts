@@ -72,8 +72,6 @@ export interface ReportContext {
   location: string;
   reporterId: string;
   reporterName: string;
-  // reporters of other reports linked to this one as the same problem
-  linkedReporterIds: string[];
   jobOrderNo: string | null;
   technicianId: string | null;
   technicianName: string | null;
@@ -97,7 +95,7 @@ const clip = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 1).trimEn
 
 export function messagesFor(e: NotifyEvent, r: ReportContext): Message[] {
   const what = `${r.category} at ${r.location}`;
-  const reporters = [r.reporterId, ...r.linkedReporterIds];
+  const reporters = [r.reporterId];
   const job = r.jobOrderNo ?? 'The job order';
 
   switch (e.type) {

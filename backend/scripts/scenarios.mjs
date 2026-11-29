@@ -37,7 +37,9 @@ async function call(token, method, path, body, multipart) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(BASE + path, { method, headers, body: payload });
+  const init = { method, headers };
+  if (method !== 'GET' && payload !== undefined) init.body = payload;
+  const res = await fetch(BASE + path, init);
   let data = null;
   const text = await res.text();
   try {
@@ -68,7 +70,7 @@ async function main() {
   const faculty = await login('faculty@test.com');
   const coord = await login('coordinator@test.com');
   const plumber = await login('plumber@test.com');
-  const plumber2 = await login('plumber2@test.com');
+  await login('plumber2@test.com'); // for ids['plumber2@test.com']
   const elec = await login('electrician@test.com');
   await login('admin@test.com').catch(() => console.log('(admin password changed: admin checks skipped)'));
 

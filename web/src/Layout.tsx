@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
@@ -140,7 +140,10 @@ function Shell() {
           </span>
         </header>
         <main className="content">
-          <Outlet />
+          {/* the page itself loads on first visit; the frame stays */}
+          <Suspense fallback={<p className="muted">Loading...</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <Toasts />

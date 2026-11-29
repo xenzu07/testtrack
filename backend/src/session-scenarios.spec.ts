@@ -1,15 +1,12 @@
 // Scenario tests for the coordinator workflow rules:
 //   - a technician holds at most MAX_ACTIVE_JOBS active jobs
 //   - opening a Submitted report puts it Under review (once)
-//   - a linked report's priority cannot be changed
-//   - three or more reports of one problem end up under one main report
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { Role, Status } from '@prisma/client';
 import { MAX_ACTIVE_JOBS } from './routing/assignment-recommender';
 import { TechniciansService } from './technicians/technicians.service';
 import { JobOrdersService } from './job-orders/job-orders.service';
 import { ReportsService } from './reports/reports.service';
-import { PriorityService } from './priority/priority.service';
 
 const TECH = { id: 'tech1', fullName: 'Plumber One', role: Role.TECHNICIAN, isActive: true };
 

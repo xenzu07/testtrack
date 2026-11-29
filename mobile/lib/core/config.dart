@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppConfig {
   // Default server address. Override at build time with:
   //   flutter run --dart-define=API_URL=http://192.168.1.15:3000
-  // or change it at any time from the login screen (Server settings).
+  // or change it at any time from the sign-in screen (long-press the logo).
   //
   // Android emulator: 10.0.2.2 reaches your PC.
   // Real phone: your PC's IPv4 on the same Wi-Fi, e.g. 'http://192.168.1.15:3000'

@@ -1,5 +1,3 @@
-import { ConflictException } from '@nestjs/common';
-import { DuplicateStatus } from '@prisma/client';
 import { URGENCY_FOR_LEVEL, levelFor, scorePriority } from '../priority/priority-scoring';
 import { PriorityService } from '../priority/priority.service';
 import { MAX_ACTIVE_JOBS, rankTechnicians, recommended } from './assignment-recommender';

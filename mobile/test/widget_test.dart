@@ -1,40 +1,27 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:facilitrack_mobile/core/theme.dart';
-import 'package:facilitrack_mobile/core/ui.dart';
+import 'package:facilitrack_mobile/core/job_rules.dart';
 
-// The progress steps a reporter sees on a report.
-Future<void> pumpSteps(WidgetTester tester, String status) => tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: ProgressSteps(status))),
-      ),
-    );
+String day(int offset) {
+  final n = DateTime.now().toUtc().add(Duration(days: offset));
+  return DateTime.utc(n.year, n.month, n.day).toIso8601String();
+}
 
 void main() {
-  testWidgets('a verified (closed) report shows all six steps checked', (tester) async {
-    await pumpSteps(tester, 'CLOSED');
-    expect(find.byIcon(Icons.check), findsNWidgets(6));
-    expect(find.text('6'), findsNothing);
-    expect(find.text('Verified'), findsOneWidget);
+  test('a job is overdue once its target day has passed', () {
+    expect(isOverdue({'status': 'IN_PROGRESS', 'targetDate': day(-1)}), isTrue);
+    expect(isOverdue({'status': 'IN_PROGRESS', 'targetDate': day(0)}), isFalse);
+    expect(isOverdue({'status': 'ASSIGNED', 'targetDate': day(3)}), isFalse);
   });
 
-  testWidgets('a completed report checks four steps, Completed is current, Verified is still to come', (tester) async {
-    await pumpSteps(tester, 'COMPLETED');
-    expect(find.byIcon(Icons.check), findsNWidgets(4));
-    expect(find.text('5'), findsOneWidget); // current step
-    expect(find.text('6'), findsOneWidget);
+  test('finished jobs and jobs without a target date are never overdue', () {
+    expect(isOverdue({'status': 'COMPLETED', 'targetDate': day(-5)}), isFalse);
+    expect(isOverdue({'status': 'CLOSED', 'targetDate': day(-5)}), isFalse);
+    expect(isOverdue({'status': 'IN_PROGRESS', 'targetDate': null}), isFalse);
   });
 
-  testWidgets('a new report has nothing checked', (tester) async {
-    await pumpSteps(tester, 'SUBMITTED');
-    expect(find.byIcon(Icons.check), findsNothing);
-  });
-
-  testWidgets('a delayed job shows Delayed on the In progress step', (tester) async {
-    await pumpSteps(tester, 'DELAYED');
-    expect(find.text('Delayed'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(3));
+  test('priority order: P1 first', () {
+    final list = ['P3', 'P1', 'P4', 'P2']..sort((a, b) => priorityRank[a]!.compareTo(priorityRank[b]!));
+    expect(list, ['P1', 'P2', 'P3', 'P4']);
   });
 }

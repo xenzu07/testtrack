@@ -9,7 +9,6 @@ const ctx: ReportContext = {
   location: 'Science Building, 2nd Floor, Room 101',
   reporterId: 'rep',
   reporterName: 'Test Student',
-  linkedReporterIds: ['rep2'],
   jobOrderNo: 'JO-2026-0001',
   technicianId: 'tech',
   technicianName: 'Plumber One',
@@ -27,13 +26,13 @@ describe('notification rules', () => {
     ]);
   });
 
-  it('new job: the technician gets the offer, reporters (incl. linked) get the update', () => {
+  it('new job: the technician gets the offer, the reporter gets the update', () => {
     const m = messagesFor(
       { type: 'job.created', reportId: 'r1', jobOrderId: 'j1', actorId: 'coord', technicianId: 'tech' },
       ctx,
     );
     expect(m.find((x) => x.kind === 'job.offered')?.to).toEqual(['tech']);
-    expect(m.find((x) => x.kind === 'report.status')?.to).toEqual(['rep', 'rep2']);
+    expect(m.find((x) => x.kind === 'report.status')?.to).toEqual(['rep']);
   });
 
   it('decline: technician confirmation + coordinator alert, the reporter is not told', () => {
@@ -85,7 +84,7 @@ describe('notification rules', () => {
 });
 
 describe('NotificationsService.deliver', () => {
-  function setup(active = ['rep', 'rep2', 'c1', 'c2', 'tech']) {
+  function setup(active = ['rep', 'c1', 'c2', 'tech']) {
     const created: any[] = [];
     const prisma = {
       report: {
@@ -97,7 +96,6 @@ describe('NotificationsService.deliver', () => {
           reporter: { fullName: 'Test Student' },
           category: { name: 'Water Leak' },
           location: { building: 'Science Building', floor: '2nd Floor', room: 'Room 101' },
-          duplicates: [{ reporterId: 'rep2' }],
           jobOrder: { jobOrderNo: 'JO-2026-0001', technicianId: 'tech', technician: { fullName: 'Plumber One' } },
           jobOrderForm: null,
         }),
@@ -134,7 +132,7 @@ describe('NotificationsService.deliver', () => {
   it('never notifies the coordinator who made the change', async () => {
     const { svc, created } = setup();
     await svc.deliver({ type: 'job.status', reportId: 'r1', jobOrderId: 'j1', actorId: 'c1', status: 'DELAYED' });
-    expect(created.map((c) => c.userId).sort()).toEqual(['c2', 'rep', 'rep2']);
+    expect(created.map((c) => c.userId).sort((a, b) => a.localeCompare(b))).toEqual(['c2', 'rep']);
   });
 
   it('the same event twice creates each notification once (no duplicate push)', async () => {
@@ -142,9 +140,9 @@ describe('NotificationsService.deliver', () => {
     const e = { type: 'job.progress' as const, reportId: 'r1', jobOrderId: 'j1', actorId: 'tech', remarks: 'Pipe replaced' };
     await svc.deliver(e);
     await svc.deliver(e);
-    expect(created).toHaveLength(2); // rep + rep2
-    expect(push.sendToUser).toHaveBeenCalledTimes(2);
-    expect(events.notification).toHaveBeenCalledTimes(2);
+    expect(created).toHaveLength(1); // the reporter, once
+    expect(push.sendToUser).toHaveBeenCalledTimes(1);
+    expect(events.notification).toHaveBeenCalledTimes(1);
   });
 
   it('a live update goes only to the owner of each notification', async () => {
@@ -152,13 +150,13 @@ describe('NotificationsService.deliver', () => {
     await svc.deliver({ type: 'report.submitted', reportId: 'r1', actorId: 'rep' });
     const owners = events.notification.mock.calls.map((c: any[]) => [c[0], c[1].userId]);
     owners.forEach(([room, owner]) => expect(room).toBe(owner));
-    expect(owners.map((o) => o[0]).sort()).toEqual(['c1', 'c2', 'rep']);
+    expect(owners.map((o) => o[0]).sort((a: string, b: string) => a.localeCompare(b))).toEqual(['c1', 'c2', 'rep']);
   });
 
   it('deactivated accounts are skipped', async () => {
-    const { svc, created } = setup(['rep', 'c1', 'c2', 'tech']);
+    const { svc, created } = setup(['c1', 'c2', 'tech']);
     await svc.deliver({ type: 'job.status', reportId: 'r1', jobOrderId: 'j1', actorId: 'tech', status: 'IN_PROGRESS' });
-    expect(created.map((c) => c.userId)).not.toContain('rep2');
+    expect(created.map((c) => c.userId)).not.toContain('rep');
   });
 
   it('a push failure does not stop the notification being saved', async () => {

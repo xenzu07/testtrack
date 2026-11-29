@@ -305,8 +305,8 @@ function StagePanel({
 }) {
   if (!report.jobOrder || !job) {
     const form = report.jobOrderForm;
-    if (!form) return <NoFormStage report={report} onDone={onDone} />;
-    if (form.status === 'RETURNED') return <ReturnedStage report={report} onDone={onDone} />;
+    if (!form) return <NoFormStage report={report} />;
+    if (form.status === 'RETURNED') return <ReturnedStage report={report} />;
     if (form.status !== 'APPROVED') return <AcceptRequestStage report={report} onDone={onDone} />;
     return <ReviewStage report={report} tradeUnits={tradeUnits} onDone={onDone} />;
   }
@@ -335,15 +335,11 @@ function StagePanel({
 
 // Step 1 card: the reporter's job request, to accept or return.
 function JobRequestCard({
-  report,
-  onDone,
   tag,
   title,
   lead,
   children,
 }: {
-  report: Report;
-  onDone: () => void;
   tag?: ReactNode;
   title: string;
   lead?: ReactNode;
@@ -391,11 +387,9 @@ function FormSummaryRow({ form, line }: { form: NonNullable<Report['jobOrderForm
   );
 }
 
-function NoFormStage({ report, onDone }: { report: Report; onDone: () => void }) {
+function NoFormStage({ report }: { report: Report }) {
   return (
     <JobRequestCard
-      report={report}
-      onDone={onDone}
       tag={<Flag kind="warn">Waiting</Flag>}
       title="Waiting for the signed Job Order Form"
       lead={`${report.reporter.fullName} hasn't signed the Job Order Form for this report yet. The app asks them to sign it.`}
@@ -427,8 +421,6 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
 
   return (
     <JobRequestCard
-      report={report}
-      onDone={onDone}
       tag={<ActionNeeded />}
       title="Accept the job request"
       lead={`${report.reporter.fullName} sent a signed Job Order Form with the report. Accept it to start routing, or return it if something is missing.`}
@@ -505,13 +497,11 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
   );
 }
 
-function ReturnedStage({ report, onDone }: { report: Report; onDone: () => void }) {
+function ReturnedStage({ report }: { report: Report }) {
   const summary = report.jobOrderForm!;
   const form = useForm(summary.id);
   return (
     <JobRequestCard
-      report={report}
-      onDone={onDone}
       tag={<Flag kind="warn">Returned</Flag>}
       title="Waiting for the revised form"
       lead={

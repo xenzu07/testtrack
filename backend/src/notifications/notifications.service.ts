@@ -156,7 +156,6 @@ export class NotificationsService {
         reporter: { select: { fullName: true } },
         category: { select: { name: true } },
         location: { select: { building: true, floor: true, room: true } },
-        duplicates: { select: { reporterId: true } },
         jobOrder: {
           select: { jobOrderNo: true, technicianId: true, technician: { select: { fullName: true } } },
         },
@@ -170,7 +169,6 @@ export class NotificationsService {
       location: `${r.location.building}, ${r.location.floor}, ${r.location.room}`,
       reporterId: r.reporterId,
       reporterName: r.reporter.fullName,
-      linkedReporterIds: r.duplicates.map((d) => d.reporterId).filter((id) => id !== r.reporterId),
       jobOrderNo: r.jobOrder?.jobOrderNo ?? null,
       technicianId: r.jobOrder?.technicianId ?? null,
       technicianName: r.jobOrder?.technician?.fullName ?? null,

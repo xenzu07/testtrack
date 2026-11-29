@@ -1,21 +1,25 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy } from 'react';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './auth';
 import { ThemeProvider } from './theme';
 import Layout from './Layout';
 import LoginPage from './pages/LoginPage';
-import ReportsPage from './pages/ReportsPage';
-import ReportDetailPage from './pages/ReportDetailPage';
-import JobOrdersPage from './pages/JobOrdersPage';
-import UsersPage from './pages/UsersPage';
-import OverviewPage from './pages/OverviewPage';
-import TechniciansPage from './pages/TechniciansPage';
-import RoutingQueuePage from './pages/RoutingQueuePage';
-import FormsPage from './pages/FormsPage';
-import FormDetailPage from './pages/FormDetailPage';
-import AnalyticsPage from './pages/AnalyticsPage';
-import TechnicianAnalyticsPage from './pages/TechnicianAnalyticsPage';
-import { NotificationsPage } from './notifications';
+
+// each page is loaded when it is first opened, so the first visit downloads
+// only the sign-in page and the frame
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const ReportDetailPage = lazy(() => import('./pages/ReportDetailPage'));
+const JobOrdersPage = lazy(() => import('./pages/JobOrdersPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const OverviewPage = lazy(() => import('./pages/OverviewPage'));
+const TechniciansPage = lazy(() => import('./pages/TechniciansPage'));
+const RoutingQueuePage = lazy(() => import('./pages/RoutingQueuePage'));
+const FormsPage = lazy(() => import('./pages/FormsPage'));
+const FormDetailPage = lazy(() => import('./pages/FormDetailPage'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const TechnicianAnalyticsPage = lazy(() => import('./pages/TechnicianAnalyticsPage'));
+const NotificationsPage = lazy(() => import('./notifications').then((m) => ({ default: m.NotificationsPage })));
 
 // the API enforces roles; this only keeps other roles off admin-only screens
 function AdminOnly({ children }: { children: ReactNode }) {
