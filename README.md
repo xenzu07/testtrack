@@ -4,7 +4,7 @@
 
 FACILITRACK lets campus users report damaged or faulty facilities from their phones, routes each report to the right maintenance trade unit, generates digital job orders, and lets technicians and coordinators track repair progress in real time.
 
-> **Project status: feature complete and deployed.** Reporters and technicians use the Android app, GSO coordinators the web dashboard. See [Feature status](#feature-status).
+> **Project status: 100% milestone (polished system).** All features are complete and deployed. Reporters and technicians use the Android app, GSO coordinators the web dashboard. See [Feature status](#feature-status).
 
 | Part | Live address |
 |---|---|
