@@ -1547,14 +1547,16 @@ class V2Timeline extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // the time hugs the right edge (capped on tiny phones)
+                            // the time hugs the right edge, always in full ("5:54 PM",
+                            // not "5:54 P..."): up to 40% of the screen, wrapping only
+                            // on a tiny phone with very large text
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 96),
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.sizeOf(context).width.clamp(0, contentMaxWidth) * 0.4,
+                              ),
                               child: Text(
                                 entries[i].when,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
                                 textAlign: TextAlign.right,
                                 style: v2Text(size: 12.5, color: c.tx3),
                               ),
