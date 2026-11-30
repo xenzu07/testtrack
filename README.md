@@ -537,6 +537,6 @@ The live site and local development share one database, so a schema change reach
 | _Garcia, Charles Derrick_ | _Frontend Developer_ |
 | _Gumapac, Grindale_ | _Mobile Developer_ |
 
-**Adviser:** _Add adviser name_
+**Adviser:** _Mr. Ricky Tepora_
 
 **Client office:** General Services Office, Cavite State University – Imus Campus
