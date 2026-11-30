@@ -484,8 +484,9 @@ void main() {
         await _tap(t, find.text('Archive all').first);
         await _tap(t, find.text('Archive all').last); // the dialog's button
       });
-      // only the Done section: the closed report already rated (the unrated one is under Needs you)
-      expect(sent.toSet(), {'[f]'});
+      // only the Done section: the declined report and the closed one already
+      // rated (the unrated one is under Needs you)
+      expect(sent.toSet(), {'[f, b]'});
     });
 
     testWidgets('a closed report can be archived and unarchived from the ⋮ menu', (t) async {
@@ -541,11 +542,11 @@ void main() {
       });
     });
 
-    testWidgets('Job Order Form: fix and sign again, and its detail', (t) async {
-      await checkScreen(t, 'Fix form', () => const RepFormScreen(reportId: 'r1'), role: 'REPORTER');
+    testWidgets('Job Order Form: sign it, and its detail', (t) async {
+      await checkScreen(t, 'Sign form', () => const RepFormScreen(reportId: 'r1'), role: 'REPORTER');
       await checkScreen(t, 'Form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER');
-      fakeServer.respond = (o) => o.path == '/job-order-forms/f1' ? form(status: 'RETURNED') : null;
-      await checkScreen(t, 'Returned form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER');
+      fakeServer.respond = (o) => o.path == '/job-order-forms/f1' ? form(status: 'DECLINED') : null;
+      await checkScreen(t, 'Declined form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER');
     });
 
     testWidgets('Sign in', (t) async {

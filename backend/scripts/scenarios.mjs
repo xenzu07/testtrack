@@ -223,19 +223,31 @@ async function main() {
   const techStats = await call(plumber, 'GET', '/analytics/me?from=2026-01-01&to=2026-12-31');
   check('S1 technician stats count the job', techStats.status === 200 && techStats.data.jobs.completed >= 1, msg(techStats));
 
-  /* ------------------------------------------------ S2: returned form, re-signed */
+  /* ------------------------------------------------ S2: request declined, reported again */
+  const rd = await report(faculty, lighting, loc2, 'The desk lamp I brought from home is not working.');
+  const RD = rd.data.id;
+  const fd = await signForm(faculty, RD);
+  await call(coord, 'PATCH', `/reports/${RD}/review`);
+  const noReason = await call(coord, 'POST', `/job-order-forms/${fd.data.id}/decline`, { reason: 'no' });
+  check('S2 declining needs a reason', noReason.status === 400, msg(noReason));
+  const dcl = await call(coord, 'POST', `/job-order-forms/${fd.data.id}/decline`, { reason: 'Personal items are not repaired by the GSO.' });
+  check('S2 request declined', dcl.status === 200 && dcl.data.status === 'DECLINED', msg(dcl));
+  const ended = await call(faculty, 'GET', `/reports/${RD}`);
+  check('S2 the declined report has ended', ended.data.status === 'CANCELLED', msg(ended));
+  const dclJob = await call(coord, 'POST', '/job-orders', { reportId: RD });
+  check('S2 no job order for a declined request', dclJob.status === 400, msg(dclJob));
+  const resign = await signForm(faculty, RD);
+  check('S2 a declined request cannot be signed again', resign.status === 400 || resign.status === 409, msg(resign));
+  const told = await call(faculty, 'GET', '/notifications?limit=20');
+  check('S2 reporter is told the request was declined', told.data.items.some((n) => n.title === 'Request declined'), msg(told));
+  // the problem is still there: it can be reported again in the same room
   const r2 = await report(faculty, lighting, loc2, 'Two lights in the hallway keep flickering at night.');
+  check('S2 the same problem can be reported again', r2.status === 201, msg(r2));
   const R2 = r2.data.id;
   const f2 = await signForm(faculty, R2);
   await call(coord, 'PATCH', `/reports/${R2}/review`);
-  const ret = await call(coord, 'POST', `/job-order-forms/${f2.data.id}/return`, { reason: 'Please add the exact room number.' });
-  check('S2 form returned for revision', ret.status === 200, msg(ret));
-  const retJob = await call(coord, 'POST', '/job-orders', { reportId: R2 });
-  check('S2 job order refused while the form is returned', retJob.status === 400, msg(retJob));
-  const resign = await signForm(faculty, R2, 'Please fix the flickering hallway lights near room 204.');
-  check('S2 reporter signs the revised form', resign.status === 201 && resign.data.revision === 2, msg(resign));
-  const approve2 = await approveForm(coord, resign.data.id);
-  check('S2 revised form accepted', approve2.status === 200, msg(approve2));
+  const approve2 = await approveForm(coord, f2.data.id);
+  check('S2 new request accepted', approve2.status === 200, msg(approve2));
 
   /* ------------------------------------------------ S3: decline and reassign */
   const jo2 = await call(coord, 'POST', '/job-orders', { reportId: R2, technicianId: ids['electrician@test.com'] });

@@ -149,7 +149,7 @@ class _HomeTab extends StatelessWidget {
     final user = context.watch<AuthProvider>().user;
     final reports = state.reports;
     final mine = reports.where(needsYou).toList();
-    final handled = reports.where((r) => !needsYou(r) && r['status'] != 'CLOSED').toList();
+    final handled = reports.where((r) => !needsYou(r) && !reportFinished(r)).toList();
 
     return Column(children: [
       MTop(padding: const EdgeInsets.fromLTRB(20, 24, 20, 14), children: [
@@ -282,14 +282,6 @@ class _HomeTab extends StatelessWidget {
           button: 'Rate Repair',
           onTap: () => state.open(r['id'] as String, rate: true));
     }
-    if (formReturned(r)) {
-      return _card(context, r,
-          highlight: true,
-          status: const V2Tag('Form returned · needs a change', tone: TagTone.warn),
-          when: r['jobOrderForm']?['submittedAt'] == null ? null : timeAgoShort(r['jobOrderForm']['submittedAt'] as String),
-          button: 'Fix Form',
-          onTap: () => state.fixForm(r));
-    }
     return _card(context, r,
         highlight: true,
         status: const V2Tag('Form not signed yet', tone: TagTone.warn),
@@ -334,8 +326,8 @@ class _MyReportsTabState extends State<_MyReportsTab> {
     final q = search.text.trim();
     final reports = s.reports.where((r) => matchesSearch(r, q)).toList();
     final mine = reports.where(needsYou).toList();
-    final handled = reports.where((r) => !needsYou(r) && r['status'] != 'CLOSED').toList();
-    final done = reports.where((r) => !needsYou(r) && r['status'] == 'CLOSED').toList();
+    final handled = reports.where((r) => !needsYou(r) && !reportFinished(r)).toList();
+    final done = reports.where((r) => !needsYou(r) && reportFinished(r)).toList();
     final open = mine.length + handled.length;
 
     return Column(children: [
@@ -424,10 +416,6 @@ class _MyReportsTabState extends State<_MyReportsTab> {
       when = 'Fixed ${shortLocalDay(reachedAt(r, 'CLOSED') ?? reachedAt(r, 'COMPLETED'))}';
       right = const V2Tag('Rate', tone: TagTone.good);
       onTap = () => s.open(r['id'] as String, rate: true);
-    } else if (formReturned(r)) {
-      when = 'Form returned ${shortLocalDay(r['jobOrderForm']?['submittedAt'])}';
-      right = const V2Tag('Fix Form', tone: TagTone.warn);
-      onTap = () => s.fixForm(r);
     } else if (formMissing(r)) {
       when = 'Reported ${shortLocalDay(r['createdAt'])}';
       right = const V2Tag('Sign Form', tone: TagTone.warn);
@@ -436,6 +424,7 @@ class _MyReportsTabState extends State<_MyReportsTab> {
       final job = activeJob(r);
       final tech = techName(r);
       when = switch (r['status']) {
+        'CANCELLED' => 'Declined ${shortLocalDay(reachedAt(r, 'CANCELLED'))}',
         'CLOSED' => [
             'Closed ${shortLocalDay(reachedAt(r, 'CLOSED'))}',
             if (r['feedback'] != null) 'you rated ${r['feedback']['rating']}',

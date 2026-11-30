@@ -241,7 +241,7 @@ export default function ReportsPage() {
                     <div className="cell-sub">{locationText(r.location)}</div>
                   </td>
                   <td data-label="Status">
-                    <StatusBadge status={r.status} />
+                    <StatusBadge status={r.status} report />
                   </td>
                   <td data-label="Reporter">
                     {r.reporter.fullName}

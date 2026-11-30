@@ -171,7 +171,7 @@ describe('the Job Order Form gates the job order', () => {
   }
 
   it('refuses while the form is only sent or received', async () => {
-    for (const status of ['SUBMITTED', 'RECEIVED', 'RETURNED']) {
+    for (const status of ['SUBMITTED', 'RECEIVED', 'DECLINED']) {
       const { svc, prisma } = setup({ formNo: 'JOF-2026-0061', status });
       await expect(svc.create('coord', { reportId: 'rep1' } as never)).rejects.toThrow(/Accept the reporter's Job Order Form/);
       expect(prisma.$transaction).not.toHaveBeenCalled();

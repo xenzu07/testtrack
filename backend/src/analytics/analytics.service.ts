@@ -6,7 +6,7 @@
 //   pending        Submitted or Under review (no job order yet)
 //   ongoing        Assigned, In progress or Delayed
 //   completed      Completed (awaiting verification) or Closed (verified)
-//   unresolved     not completed yet and older than 7 days
+//   unresolved     not completed (or declined) yet and older than 7 days
 //   completed over time  reports whose work was completed in each period
 //                  (the last change to Completed, if still completed/closed)
 //   time to assign / complete  from submission to the first job order /
@@ -355,7 +355,7 @@ export class AnalyticsService {
         where: {
           ...where,
           status: {
-            notIn: DONE,
+            notIn: [...DONE, Status.CANCELLED], // a declined request is not waiting
             ...(q.status ? { in: GROUPS[q.status] } : {}),
           },
           createdAt: {

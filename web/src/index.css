@@ -355,6 +355,7 @@ select {
 .f-RECEIVED { --dot: var(--st-progress); }
 .f-APPROVED { --dot: var(--st-completed); }
 .f-RETURNED { --dot: var(--red); }
+.f-DECLINED { --dot: var(--red); }
 
 .badge.p-P1, .badge.p-P2, .badge.p-P3, .badge.p-P4, .badge.p-none {
   padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; gap: 0;

@@ -21,7 +21,7 @@ import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles, Permissions } from '../auth/roles.decorator';
-import { DecideFormDto, ReturnFormDto, SubmitFormDto } from './dto/form.dto';
+import { DecideFormDto, DeclineFormDto, SubmitFormDto } from './dto/form.dto';
 import { FormsService, MAX_SIGNATURE_BYTES } from './forms.service';
 import { P } from '../auth/permissions';
 
@@ -120,14 +120,14 @@ export class FormsController {
   }
 
   @Permissions(P.GSO_MANAGE)
-  @Post(':id/return')
+  @Post(':id/decline')
   @HttpCode(200)
-  returnForm(
+  decline(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: any,
-    @Body() dto: ReturnFormDto,
+    @Body() dto: DeclineFormDto,
   ) {
-    return this.forms.decide(id, req.user.userId, 'return', dto.reason);
+    return this.forms.decide(id, req.user.userId, 'decline', dto.reason);
   }
 
   // ---- requester or coordinators (checked in the service)

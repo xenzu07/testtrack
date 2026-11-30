@@ -71,11 +71,11 @@ export class DecideFormDto {
   note?: string;
 }
 
-export class ReturnFormDto {
+export class DeclineFormDto {
   @Transform(trim)
   @IsString()
   @MinLength(5, {
-    message: 'Tell the requester what to change (at least 5 characters)',
+    message: 'Tell the reporter why the request is declined (at least 5 characters)',
   })
   @MaxLength(1000)
   reason: string;

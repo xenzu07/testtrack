@@ -6,6 +6,7 @@ const FORM_LABEL: Record<FormStatus, string> = {
   SUBMITTED: 'New',
   RECEIVED: 'Received',
   APPROVED: 'Accepted',
+  DECLINED: 'Declined',
   RETURNED: 'Returned',
 };
 export function FormStatusBadge({ status }: { status: FormStatus }) {
@@ -59,8 +60,10 @@ export function Breadcrumb({
   );
 }
 
-export function StatusBadge({ status }: { status: Status }) {
-  return <span className={`badge s-${status}`}>{statusLabel(status)}</span>;
+// `report`: a report's status, where CANCELLED means the GSO declined the
+// request (for a job order it means merged or withdrawn)
+export function StatusBadge({ status, report = false }: { status: Status; report?: boolean }) {
+  return <span className={`badge s-${status}`}>{report && status === 'CANCELLED' ? 'Declined' : statusLabel(status)}</span>;
 }
 
 // a level stored as an urgency word (e.g. on a signed form), shown as priority

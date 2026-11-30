@@ -34,11 +34,15 @@ String? reachedAt(Map r, String status) {
 }
 
 bool needsRating(Map r) => r['status'] == 'CLOSED' && r['feedback'] == null;
-/// Finished for the reporter: closed. Only these can go to their archive.
-bool reportFinished(Map r) => r['status'] == 'CLOSED';
-bool formReturned(Map r) => r['jobOrderForm']?['status'] == 'RETURNED';
-bool formMissing(Map r) => r['jobOrderForm'] == null && r['status'] != 'CLOSED';
-bool needsYou(Map r) => needsRating(r) || formReturned(r) || formMissing(r);
+/// The GSO declined the request (the report ended without a repair).
+/// RETURNED is from older forms, before requests were declined instead.
+/// A reason as part of a sentence: without its own closing full stop.
+String asClause(String text) => text.trim().replaceFirst(RegExp(r'[.!\s]+$'), '');
+bool formDeclined(Map r) => const {'DECLINED', 'RETURNED'}.contains(r['jobOrderForm']?['status']);
+/// Finished for the reporter: closed, or declined. Only these can go to their archive.
+bool reportFinished(Map r) => r['status'] == 'CLOSED' || r['status'] == 'CANCELLED';
+bool formMissing(Map r) => r['jobOrderForm'] == null && !reportFinished(r);
+bool needsYou(Map r) => needsRating(r) || formMissing(r);
 
 /// The report's status as a dot and words, in the reporter's terms.
 StatusDot reportStatus(Map r, {bool withTarget = false}) {
@@ -61,6 +65,8 @@ StatusDot reportStatus(Map r, {bool withTarget = false}) {
       return const StatusDot('GSO Checking', StKind.check);
     case 'CLOSED':
       return const StatusDot('Closed', StKind.done);
+    case 'CANCELLED':
+      return const StatusDot('Declined', StKind.wait);
     default:
       return StatusDot('${r['status']}', StKind.neutral);
   }
@@ -70,7 +76,7 @@ StatusDot reportStatus(Map r, {bool withTarget = false}) {
 StatusDot formStatus(String? s) => switch (s) {
       'APPROVED' => const StatusDot('Approved', StKind.done),
       'RECEIVED' => const StatusDot('Received', StKind.tech),
-      'RETURNED' => const StatusDot('Needs changes', StKind.wait),
+      'DECLINED' || 'RETURNED' => const StatusDot('Declined', StKind.wait),
       _ => const StatusDot('Sent', StKind.neutral),
     };
 

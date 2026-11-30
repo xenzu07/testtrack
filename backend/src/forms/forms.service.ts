@@ -143,8 +143,8 @@ export class FormsService {
         : null,
       canSubmit:
         report.status !== Status.CLOSED &&
-        (!report.jobOrderForm ||
-          report.jobOrderForm.status === FormStatus.RETURNED),
+        report.status !== Status.CANCELLED &&
+        !report.jobOrderForm,
     };
   }
 
@@ -167,13 +167,13 @@ export class FormsService {
     });
     if (!report || report.reporterId !== userId)
       throw new NotFoundException('Report not found');
-    if (report.status === Status.CLOSED) {
+    if (report.status === Status.CLOSED || report.status === Status.CANCELLED) {
       throw new BadRequestException(
         'This report is already closed; a Job Order Form is no longer needed',
       );
     }
     const existing = report.jobOrderForm;
-    if (existing && existing.status !== FormStatus.RETURNED) {
+    if (existing) {
       throw new ConflictException(
         `A Job Order Form (${existing.formNo}) was already submitted for this report`,
       );
@@ -194,8 +194,8 @@ export class FormsService {
 
     try {
       const form = await this.prisma.$transaction(async (tx) => {
-        const formNo = existing?.formNo ?? (await this.nextFormNo(tx));
-        const revision = existing ? existing.revision + 1 : 1;
+        const formNo = await this.nextFormNo(tx);
+        const revision = 1;
         const content = {
           formNo,
           revision,
@@ -224,39 +224,14 @@ export class FormsService {
           submittedAt: signedAt,
         };
 
-        const saved = existing
-          ? // resubmission of a returned form: only allowed while still RETURNED
-            await tx.jobOrderForm.updateMany({
-              where: { id: existing.id, status: FormStatus.RETURNED },
-              data: {
-                ...data,
-                receivedAt: null,
-                receivedById: null,
-                decidedAt: null,
-                decidedById: null,
-                decisionNote: null,
-              },
-            })
-          : null;
-        if (existing && saved?.count === 0) {
-          throw new ConflictException(
-            'This form changed meanwhile. Reload and try again.',
-          );
-        }
-        const row = existing
-          ? await tx.jobOrderForm.findUniqueOrThrow({
-              where: { id: existing.id },
-            })
-          : await tx.jobOrderForm.create({ data });
+        const row = await tx.jobOrderForm.create({ data });
 
         await tx.statusLog.create({
           data: {
             reportId: report.id,
             oldStatus: report.status,
             newStatus: report.status,
-            remarks: existing
-              ? `Job Order Form ${formNo} corrected and resubmitted (revision ${revision}), signed by ${user.fullName}`
-              : `Job Order Form ${formNo} submitted, signed by ${user.fullName}`,
+            remarks: `Job Order Form ${formNo} submitted, signed by ${user.fullName}`,
             changedById: userId,
           },
         });
@@ -364,13 +339,16 @@ export class FormsService {
     return Promise.all(forms.map((f) => this.present(f, false)));
   }
 
-  // SUBMITTED -> RECEIVED -> APPROVED, or RETURNED (reason) from either.
+  // SUBMITTED -> RECEIVED -> APPROVED, or DECLINED (reason) from either.
+  // Declining ends the request: the report becomes CANCELLED (shown as
+  // "Declined"), no job order is made, and the reporter is told why. If the
+  // problem is still there they can report it again.
   // Each change only happens from the expected status, so two coordinators
   // acting at once cannot record conflicting decisions.
   async decide(
     id: string,
     userId: string,
-    action: 'receive' | 'approve' | 'return',
+    action: 'receive' | 'approve' | 'decline',
     note?: string,
   ) {
     const f = await this.load(id);
@@ -392,7 +370,7 @@ export class FormsService {
         ? { status: FormStatus.RECEIVED, receivedAt: now, receivedById: userId }
         : {
             status:
-              action === 'approve' ? FormStatus.APPROVED : FormStatus.RETURNED,
+              action === 'approve' ? FormStatus.APPROVED : FormStatus.DECLINED,
             decidedAt: now,
             decidedById: userId,
             decisionNote: note ?? null,
@@ -418,12 +396,22 @@ export class FormsService {
           ? `Job Order Form ${f.formNo} received by the GSO`
           : action === 'approve'
             ? `Job Order Form ${f.formNo} approved by ${me?.fullName ?? 'the coordinator'}${note ? `: ${note}` : ''}`
-            : `Job Order Form ${f.formNo} returned for changes: ${note}`;
+            : `Job Order Form ${f.formNo} declined by ${me?.fullName ?? 'the coordinator'}: ${note}`;
+      if (action === 'decline') {
+        // the report ends here; only while it has not moved on meanwhile
+        const ended = await tx.report.updateMany({
+          where: { id: f.reportId, status: f.report.status },
+          data: { status: Status.CANCELLED },
+        });
+        if (ended.count === 0) {
+          throw new ConflictException('This report changed meanwhile. Reload and try again.');
+        }
+      }
       await tx.statusLog.create({
         data: {
           reportId: f.reportId,
           oldStatus: f.report.status,
-          newStatus: f.report.status,
+          newStatus: action === 'decline' ? Status.CANCELLED : f.report.status,
           remarks: text,
           changedById: userId,
         },
@@ -434,13 +422,13 @@ export class FormsService {
       {
         reportId: f.reportId,
         jobOrderId: null,
-        status: f.report.status,
+        status: action === 'decline' ? Status.CANCELLED : f.report.status,
         message:
           action === 'receive'
             ? `Your Job Order Form ${f.formNo} was received`
             : action === 'approve'
               ? `Your Job Order Form ${f.formNo} was approved`
-              : `Your Job Order Form ${f.formNo} needs changes`,
+              : `Your request ${f.formNo} was declined`,
         kind: 'form.updated',
       },
       [f.requesterId],

@@ -372,7 +372,7 @@ Base URL: `http://localhost:3000` locally, `https://facilitrack-api.onrender.com
 |---|---|
 | Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout-all`, `GET /auth/departments`, `PATCH /auth/me/details` |
 | Reports | `GET /reports/options`, `GET /reports/similar?locationId=&categoryId=`, `POST /reports` (multipart, photo required), `GET /reports/mine`, `GET /reports`, `GET /reports/:id`, `PATCH /reports/:id/review`, `PATCH /reports/:id/route`, `POST /reports/:id/feedback` |
-| Job Order Forms | `GET /job-order-forms/prefill/:reportId`, `POST /job-order-forms`, `GET /job-order-forms/mine`, `GET /job-order-forms`, `GET /job-order-forms/:id`, `POST /job-order-forms/:id/receive`, `/approve`, `/return`, `GET /job-order-forms/:id/pdf` |
+| Job Order Forms | `GET /job-order-forms/prefill/:reportId`, `POST /job-order-forms`, `GET /job-order-forms/mine`, `GET /job-order-forms`, `GET /job-order-forms/:id`, `POST /job-order-forms/:id/receive`, `/approve`, `/decline`, `GET /job-order-forms/:id/pdf` |
 | Routing | `GET /routing/queue`, `GET /reports/:id/recommendation`, `GET` / `POST /reports/:id/priority` |
 | Job orders | `POST /job-orders`, `GET /job-orders`, `GET /job-orders/assigned`, `GET /job-orders/technicians`, `GET /job-orders/:id`, `PATCH /job-orders/:id/technician`, `POST /job-orders/:id/accept`, `/decline`, `PATCH /job-orders/:id/status`, `POST /job-orders/:id/progress`, `/delay`, `/resume`, `PATCH /job-orders/:id/verify`, `GET /job-orders/:id/pdf` |
 | Technicians | `GET /technicians`, `GET /technicians/:id/survey`, `GET` / `POST /technicians/survey` |
@@ -426,7 +426,7 @@ The backend runs a Socket.IO gateway on the same port as the API.
 | `Location` | Building, floor, and room (unique combination) |
 | `Report` | The problem, its system-set priority, status, proposed trade unit and archive state |
 | `ReportPhoto` | The reporter's photo(s) |
-| `JobOrderForm` | The reporter's signed request (`JOF-YYYY-NNNN`), received / approved / returned |
+| `JobOrderForm` | The reporter's signed request (`JOF-YYYY-NNNN`), received / approved / declined (a declined request ends the report) |
 | `JobOrder`, `JobAssignment` | `JO-YYYY-NNNN`, technician offers and answers |
 | `StatusLog` | One row per change: old status, new status, remarks, optional photo, who, when |
 | `MaterialDelay`, `Feedback`, `PriorityAdjustment` | Delays, ratings, and coordinator priority decisions |

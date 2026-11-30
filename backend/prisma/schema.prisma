@@ -315,7 +315,7 @@ enum Status {
   COMPLETED
   DELAYED
   CLOSED
-  CANCELLED // job orders only: merged into another job order for the same problem
+  CANCELLED // job orders: merged into another job order for the same problem; reports: the request was declined
 }
 
 enum Priority {
@@ -372,7 +372,8 @@ enum FormStatus {
   SUBMITTED // waiting for the coordinator
   RECEIVED // coordinator has seen it
   APPROVED
-  RETURNED // sent back to the requester for changes (reason in decisionNote)
+  DECLINED // the coordinator turned the request down (reason in decisionNote); the report ends as CANCELLED
+  RETURNED // no longer set: forms used to be sent back for changes (kept so old rows still read)
 }
 
 // The reporter's formal, signed request for work on one of their reports.

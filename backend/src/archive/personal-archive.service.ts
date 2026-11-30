@@ -64,7 +64,8 @@ export class PersonalArchiveService {
     if (r.reporterId !== userId) throw new ForbiddenException('This is not your report');
     if (archive) {
       const finished =
-        r.status === Status.CLOSED && (!r.duplicateOf || r.duplicateOf.status === Status.CLOSED);
+        r.status === Status.CANCELLED || // the request was declined
+        (r.status === Status.CLOSED && (!r.duplicateOf || r.duplicateOf.status === Status.CLOSED));
       if (!finished) {
         throw new BadRequestException('Only finished reports can be archived');
       }
@@ -85,9 +86,12 @@ export class PersonalArchiveService {
       where: {
         id: { in: ids },
         reporterId: userId,
-        status: Status.CLOSED,
         reporterArchivedAt: null,
-        OR: [{ duplicateOfId: null }, { duplicateOf: { status: Status.CLOSED } }],
+        OR: [
+          { status: Status.CANCELLED }, // declined
+          { status: Status.CLOSED, duplicateOfId: null },
+          { status: Status.CLOSED, duplicateOf: { status: Status.CLOSED } },
+        ],
       },
       data: { reporterArchivedAt: new Date() },
     });
@@ -159,16 +163,23 @@ export class PersonalArchiveService {
     const cutoff = new Date(now.getTime() - days * DAY_MS);
 
     // reports: closed (a linked duplicate once its main report closed), the
-    // close counted on the main report for a duplicate
+    // close counted on the main report for a duplicate; or declined
     const reports = await this.prisma.$executeRaw`
       UPDATE "Report" r SET "reporterArchivedAt" = ${now}
-      WHERE r.status = 'CLOSED' AND r."reporterArchivedAt" IS NULL
+      WHERE r."reporterArchivedAt" IS NULL
         AND (r."reporterUnarchivedAt" IS NULL OR r."reporterUnarchivedAt" < ${cutoff})
-        AND (r."duplicateOfId" IS NULL OR EXISTS (
-              SELECT 1 FROM "Report" m WHERE m.id = r."duplicateOfId" AND m.status = 'CLOSED'))
-        AND (SELECT max(l."createdAt") FROM "StatusLog" l
-              WHERE l."reportId" = COALESCE(r."duplicateOfId", r.id)
-                AND l."newStatus" = 'CLOSED') < ${cutoff}`;
+        AND (
+          (r.status = 'CLOSED'
+            AND (r."duplicateOfId" IS NULL OR EXISTS (
+                  SELECT 1 FROM "Report" m WHERE m.id = r."duplicateOfId" AND m.status = 'CLOSED'))
+            AND (SELECT max(l."createdAt") FROM "StatusLog" l
+                  WHERE l."reportId" = COALESCE(r."duplicateOfId", r.id)
+                    AND l."newStatus" = 'CLOSED') < ${cutoff})
+          OR
+          (r.status = 'CANCELLED'
+            AND (SELECT max(l."createdAt") FROM "StatusLog" l
+                  WHERE l."reportId" = r.id AND l."newStatus" = 'CANCELLED') < ${cutoff})
+        )`;
 
     // jobs: declined or withdrawn offers, and accepted jobs that were closed
     // or merged away

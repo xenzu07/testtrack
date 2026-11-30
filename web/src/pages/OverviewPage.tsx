@@ -276,7 +276,7 @@ export default function OverviewPage() {
                         </span>
                       </span>
                       <span className="item-side">
-                        <StatusBadge status={r.status} />
+                        <StatusBadge status={r.status} report />
                         <PriorityBadge priority={r.priority} />
                       </span>
                     </Link>
@@ -306,7 +306,7 @@ export default function OverviewPage() {
                           </span>
                         </span>
                         <span className="item-side">
-                          <StatusBadge status={r.status} />
+                          <StatusBadge status={r.status} report />
                           <span className="muted small">{timeAgo(lastActivity(r))}</span>
                         </span>
                       </Link>

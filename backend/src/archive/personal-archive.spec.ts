@@ -74,15 +74,18 @@ describe('personal archive (phones)', () => {
     expect(second.prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
-  it('Archive all (reporter): only their own finished reports among those listed', async () => {
+  it('Archive all (reporter): only their own finished (closed or declined) reports among those listed', async () => {
     const { svc, prisma } = make();
     expect(await svc.archiveReports(['a', 'b'], 'u1')).toEqual({ archived: 2 });
     expect(prisma.report.updateMany.mock.calls[0][0].where).toEqual({
       id: { in: ['a', 'b'] },
       reporterId: 'u1',
-      status: Status.CLOSED,
       reporterArchivedAt: null,
-      OR: [{ duplicateOfId: null }, { duplicateOf: { status: Status.CLOSED } }],
+      OR: [
+        { status: Status.CANCELLED },
+        { status: Status.CLOSED, duplicateOfId: null },
+        { status: Status.CLOSED, duplicateOf: { status: Status.CLOSED } },
+      ],
     });
   });
 

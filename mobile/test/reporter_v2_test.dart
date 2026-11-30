@@ -21,14 +21,16 @@ void main() {
       expect(needsRating({'status': 'CLOSED', 'feedback': {'rating': 5}}), isFalse);
     });
 
-    test('a returned or missing Job Order Form needs the reporter', () {
-      expect(needsYou({'status': 'UNDER_REVIEW', 'jobOrderForm': {'status': 'RETURNED'}}), isTrue);
+    test('a missing Job Order Form needs the reporter; a declined request does not', () {
       expect(needsYou({'status': 'SUBMITTED', 'jobOrderForm': null}), isTrue);
+      expect(needsYou({'status': 'CANCELLED', 'jobOrderForm': {'status': 'DECLINED'}}), isFalse);
+      expect(reportStatus({'status': 'CANCELLED', 'jobOrderForm': {'status': 'DECLINED'}}).text, 'Declined');
       expect(needsYou({'status': 'ASSIGNED', 'jobOrderForm': {'status': 'APPROVED'}}), isFalse);
     });
 
     test('only finished reports can go to the reporter archive', () {
       expect(reportFinished({'status': 'CLOSED'}), isTrue);
+      expect(reportFinished({'status': 'CANCELLED'}), isTrue); // declined
       expect(reportFinished({'status': 'IN_PROGRESS'}), isFalse);
     });
 

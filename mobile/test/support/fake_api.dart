@@ -123,8 +123,8 @@ Map<String, dynamic> form({String status = 'APPROVED'}) => {
       'submittedAt': _iso(const Duration(days: 2)),
       'receivedAt': _iso(const Duration(days: 2)),
       'decidedAt': status == 'SUBMITTED' ? null : _iso(const Duration(days: 1)),
-      'decisionNote': status == 'RETURNED'
-          ? "Please add the section adviser's contact number and the exact room."
+      'decisionNote': status == 'DECLINED'
+          ? 'This is a private item, not campus property.'
           : 'Scheduled for this afternoon.',
       'signedAt': _iso(const Duration(days: 2)),
       'integrityOk': true,
@@ -218,7 +218,7 @@ final notifications = {
       ('job.offered', 'New job for you', 'Faulty Wiring / Outlet · New Building, Department of Management Entrepreneurship Cluster Faculty Room · P1'),
       ('job.verified', 'Job sent back for rework', 'JO-2026-0115 needs more work. Check the job for details.'),
       ('job.withdrawn', 'Job given to someone else', 'JO-2026-0130 was reassigned by the GSO. No action needed.'),
-      ('form.status', 'Job Order Form returned', 'The GSO asked for changes to JOF-2026-0059.'),
+      ('form.status', 'Request declined', 'JOF-2026-0059 was declined by the GSO: This is a private item, not campus property. If the problem continues, you can report it again.'),
       ('report.status', 'Work started', 'Ramon Cruz Villanueva started work on Faulty Wiring / Outlet.'),
     ])
       {
@@ -279,7 +279,7 @@ class FakeServer implements HttpClientAdapter {
     if (p == '/reports/mine') {
       return [
         report(id: 'a', status: 'CLOSED', category: 'Damaged Chair / Table', urgency: 'LOW', form: form()),
-        report(id: 'b', status: 'UNDER_REVIEW', category: 'Clogged Toilet / Drain', urgency: 'HIGH', form: form(status: 'RETURNED')),
+        report(id: 'b', status: 'CANCELLED', category: 'Clogged Toilet / Drain', urgency: 'HIGH', form: form(status: 'DECLINED')),
         report(id: 'c', status: 'IN_PROGRESS', form: form()),
         report(id: 'd', status: 'ASSIGNED', category: 'Water Leak', place: shortPlace, urgency: 'MEDIUM', form: form()),
         report(id: 'e', status: 'COMPLETED', category: 'Broken Fan / Aircon', form: form()),
@@ -302,7 +302,7 @@ class FakeServer implements HttpClientAdapter {
           'description': 'Toilet keeps running and the floor is wet.',
         },
         'remembered': {'department': "Registrar's Office", 'contactNumber': '0917 555 2041'},
-        'existingForm': form(status: 'RETURNED'),
+        'existingForm': null,
         'canSubmit': true,
       };
     }

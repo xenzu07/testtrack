@@ -3,7 +3,7 @@
 // are only hidden: they keep counting in analytics and can be opened and
 // restored at any time.
 //
-// What can be archived: a CLOSED (verified) report.
+// What can be archived: a CLOSED (verified) or CANCELLED (declined) report.
 //
 // Automatically: closed reports are archived ARCHIVE_AFTER_DAYS days after
 // closing (default 7; 0 turns it off). Restoring one restarts that count.
@@ -26,6 +26,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PersonalArchiveService, mobileArchiveAfterDays } from './personal-archive.service';
 
 const DAY_MS = 86_400_000;
+// finished reports (closed after repair, or declined) and decided forms
+const FINISHED: Status[] = [Status.CLOSED, Status.CANCELLED];
+const DECIDED: FormStatus[] = [FormStatus.APPROVED, FormStatus.DECLINED];
 const SWEEP_EVERY_MS = 60 * 60 * 1000; // hourly
 
 export function archiveAfterDays(): number {
@@ -81,11 +84,11 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   async info() {
     const [closedWaiting, archived, formsWaiting, formsArchived] = await Promise.all([
       this.prisma.report.count({
-        where: { status: Status.CLOSED, archivedAt: null },
+        where: { status: { in: FINISHED }, archivedAt: null },
       }),
       this.prisma.report.count({ where: { archivedAt: { not: null } } }),
       this.prisma.jobOrderForm.count({
-        where: { status: FormStatus.APPROVED, archivedAt: null },
+        where: { status: { in: DECIDED }, archivedAt: null },
       }),
       this.prisma.jobOrderForm.count({ where: { archivedAt: { not: null } } }),
     ]);
@@ -113,8 +116,8 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   async archiveForm(id: string, userId: string) {
     const f = await this.prisma.jobOrderForm.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!f) throw new NotFoundException('Job Order Form not found');
-    if (f.status !== FormStatus.APPROVED) {
-      throw new BadRequestException('Only accepted forms can be archived');
+    if (!DECIDED.includes(f.status)) {
+      throw new BadRequestException('Only accepted or declined forms can be archived');
     }
     await this.prisma.jobOrderForm.updateMany({
       where: { id, archivedAt: null },
@@ -137,7 +140,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   /** Archive every accepted form now (the "Archive all accepted" button). */
   async archiveAllAccepted(userId: string) {
     const res = await this.prisma.jobOrderForm.updateMany({
-      where: { status: FormStatus.APPROVED, archivedAt: null },
+      where: { status: { in: DECIDED }, archivedAt: null },
       data: { archivedAt: new Date(), archivedById: userId },
     });
     return { archived: res.count };
@@ -150,7 +153,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - days * DAY_MS);
     const res = await this.prisma.jobOrderForm.updateMany({
       where: {
-        status: FormStatus.APPROVED,
+        status: { in: DECIDED },
         archivedAt: null,
         decidedAt: { lt: cutoff },
         OR: [{ unarchivedAt: null }, { unarchivedAt: { lt: cutoff } }],
@@ -182,8 +185,8 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
       select: { id: true, status: true, archivedAt: true },
     });
     if (!r) throw new NotFoundException('Report not found');
-    if (r.status !== Status.CLOSED) {
-      throw new BadRequestException('Only closed reports can be archived');
+    if (!FINISHED.includes(r.status)) {
+      throw new BadRequestException('Only closed or declined reports can be archived');
     }
     const now = new Date();
     await this.prisma.report.updateMany({
@@ -214,7 +217,7 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
   /** Archive every closed report now (the "Archive all closed" button). */
   async archiveAllClosed(userId: string) {
     const closed = await this.prisma.report.findMany({
-      where: { status: Status.CLOSED, archivedAt: null },
+      where: { status: { in: FINISHED }, archivedAt: null },
       select: { id: true },
     });
     const ids = closed.map((m) => m.id);
@@ -244,10 +247,10 @@ export class ArchiveService implements OnModuleInit, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - days * DAY_MS);
     const due = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT r.id FROM "Report" r
-      WHERE r.status = 'CLOSED' AND r."archivedAt" IS NULL
+      WHERE r.status IN ('CLOSED', 'CANCELLED') AND r."archivedAt" IS NULL
         AND (r."unarchivedAt" IS NULL OR r."unarchivedAt" < ${cutoff})
         AND (SELECT max(l."createdAt") FROM "StatusLog" l
-              WHERE l."reportId" = r.id AND l."newStatus" = 'CLOSED') < ${cutoff}`;
+              WHERE l."reportId" = r.id AND l."newStatus" IN ('CLOSED', 'CANCELLED')) < ${cutoff}`;
     const ids = due.map((d) => d.id);
     if (ids.length === 0) return { archived: 0 };
     const res = await this.prisma.report.updateMany({

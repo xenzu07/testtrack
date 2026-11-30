@@ -172,8 +172,7 @@ class FormFields extends StatelessWidget {
 
 /* ------------------------------------------------------ sign / fix the form */
 
-/// Signs the Job Order Form for a report that has none yet, or corrects and
-/// re-signs one the GSO returned.
+/// Signs the Job Order Form for a report that has none yet.
 class RepFormScreen extends StatefulWidget {
   final String reportId;
   const RepFormScreen({super.key, required this.reportId});
@@ -257,7 +256,6 @@ class _RepFormScreenState extends State<RepFormScreen> {
         final c = context.v;
         final p = data;
         final existing = p?['existingForm'];
-        final returned = existing?['status'] == 'RETURNED';
         final canSubmit = p?['canSubmit'] == true;
         return Scaffold(
           backgroundColor: c.bg,
@@ -272,7 +270,9 @@ class _RepFormScreenState extends State<RepFormScreen> {
                           ? MBody(children: [
                               Note.text(
                                 existing != null
-                                    ? 'A Job Order Form (${existing['formNo']}) was already sent for this report.'
+                                    ? (const {'DECLINED', 'RETURNED'}.contains(existing['status'])
+                                        ? 'The GSO declined this request (${existing['formNo']})${existing['decisionNote'] != null ? ': ${existing['decisionNote']}' : '.'}'
+                                        : 'A Job Order Form (${existing['formNo']}) was already sent for this report.')
                                     : 'This report is closed, so a Job Order Form is no longer needed.',
                                 icon: V2Icons.info,
                               ),
@@ -281,23 +281,9 @@ class _RepFormScreenState extends State<RepFormScreen> {
                               physics: signing ? const NeverScrollableScrollPhysics() : null,
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                               children: [
-                                if (returned) ...[
-                                  Note(
-                                    warn: true,
-                                    icon: V2Icons.alert,
-                                    child: Text.rich(TextSpan(children: [
-                                      TextSpan(
-                                          text: 'The GSO asked: ',
-                                          style: v2Text(size: 13.5, weight: FontWeight.w700, color: c.tx)),
-                                      TextSpan(text: existing['decisionNote'] ?? 'Please review the form and sign it again.'),
-                                    ])),
-                                  ),
-                                  const SizedBox(height: 16),
-                                ] else ...[
-                                  const Sub('The GSO needs your signed request before work starts. We filled in what we could from your report.',
-                                      size: 13.5),
-                                  const SizedBox(height: 16),
-                                ],
+                                const Sub('The GSO needs your signed request before work starts. We filled in what we could from your report.',
+                                    size: 13.5),
+                                const SizedBox(height: 16),
                                 _reportCard(p!['report'] as Map),
                                 const SizedBox(height: 16),
                                 FormFields(
@@ -316,7 +302,7 @@ class _RepFormScreenState extends State<RepFormScreen> {
               ? null
               : StickyBar(children: [
                   Expanded(
-                    child: V2Button(returned ? 'Sign and send again' : 'Sign and send',
+                    child: V2Button('Sign and send',
                         kind: BtnKind.pri, size: BtnSize.lg, block: true, busy: sending, onPressed: send),
                   ),
                 ]),
@@ -430,7 +416,7 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
     final jobNo = job != null && job['status'] != 'CANCELLED' ? job['jobOrderNo'] as String? : null;
     final steps = <TimelineEntry>[
       if (f['decidedAt'] != null)
-        TimelineEntry(status == 'APPROVED' ? 'Approved' : 'Returned for changes', dayAndTime(f['decidedAt']),
+        TimelineEntry(status == 'APPROVED' ? 'Approved' : 'Declined', dayAndTime(f['decidedAt']),
             dot: status == 'APPROVED' ? c.acf : c.red),
       if (f['receivedAt'] != null) TimelineEntry('Received', dayAndTime(f['receivedAt']), dot: c.acf),
       TimelineEntry('Sent', dayAndTime(f['submittedAt']), dot: c.acf),
@@ -442,21 +428,18 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
         const SizedBox(height: 8),
         H1('${f['categoryName']}', size: 22),
       ]),
-      if (status == 'RETURNED') ...[
+      if (status == 'DECLINED' || status == 'RETURNED')
         Note(
           warn: true,
           icon: V2Icons.alert,
           child: Text.rich(TextSpan(children: [
-            TextSpan(text: 'The GSO asked: ', style: v2Text(size: 13.5, weight: FontWeight.w700, color: c.tx)),
-            TextSpan(text: f['decisionNote'] ?? 'Please review the form and sign it again.'),
+            TextSpan(text: 'The GSO declined this request. ', style: v2Text(size: 13.5, weight: FontWeight.w700, color: c.tx)),
+            TextSpan(
+                text: '${f['decisionNote'] != null ? 'Reason: ${asClause('${f['decisionNote']}')}. ' : ''}'
+                    'If the problem continues, you can report it again.'),
           ])),
-        ),
-        V2Button('Fix and sign again', kind: BtnKind.pri, block: true, onPressed: () async {
-          final done = await Navigator.push<bool>(
-              context, MaterialPageRoute(builder: (_) => RepFormScreen(reportId: f['reportId'] as String)));
-          if (done == true) load();
-        }),
-      ] else if (f['decisionNote'] != null || jobNo != null)
+        )
+      else if (f['decisionNote'] != null || jobNo != null)
         Note(
           icon: V2Icons.info,
           child: Text.rich(TextSpan(children: [

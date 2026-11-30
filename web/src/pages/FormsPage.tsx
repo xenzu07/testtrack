@@ -7,12 +7,13 @@ import { useRealtime } from '../socket';
 import { Breadcrumb, ErrorBox, FilterTabs, RefreshButton, FormStatusBadge, UrgencyAsPriority } from '../ui';
 import type { FormStatus, JobOrderFormView, PriorityLevel } from '../types';
 
-const STATUSES: FormStatus[] = ['SUBMITTED', 'RECEIVED', 'RETURNED', 'APPROVED'];
+const STATUSES: FormStatus[] = ['SUBMITTED', 'RECEIVED', 'APPROVED', 'DECLINED'];
 const LABEL: Record<FormStatus, string> = {
   SUBMITTED: 'New',
   RECEIVED: 'Received',
-  RETURNED: 'Returned',
   APPROVED: 'Accepted',
+  DECLINED: 'Declined',
+  RETURNED: 'Returned',
 };
 
 // Job Order Forms signed and sent by reporters, newest first.

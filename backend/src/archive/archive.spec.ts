@@ -92,7 +92,7 @@ describe('archive', () => {
     prisma.report.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
     prisma.report.updateMany.mockResolvedValue({ count: 3 });
     expect(await svc.archiveAllClosed('c1')).toEqual({ archived: 3 });
-    expect(prisma.report.findMany.mock.calls[0][0].where).toEqual({ status: Status.CLOSED, archivedAt: null });
+    expect(prisma.report.findMany.mock.calls[0][0].where).toEqual({ status: { in: [Status.CLOSED, Status.CANCELLED] }, archivedAt: null });
   });
 
   it('archiving a report also archives its form, restoring brings the form back', async () => {
@@ -109,10 +109,10 @@ describe('archive', () => {
   });
 
   describe('Job Order Forms', () => {
-    it('only accepted forms can be archived', async () => {
+    it('only accepted or declined forms can be archived', async () => {
       const { svc, prisma } = make(null);
       prisma.jobOrderForm.findUnique.mockResolvedValue({ id: 'f1', status: FormStatus.RECEIVED });
-      await expect(svc.archiveForm('f1', 'c1')).rejects.toThrow(/Only accepted forms/);
+      await expect(svc.archiveForm('f1', 'c1')).rejects.toThrow(/Only accepted or declined forms/);
       expect(prisma.jobOrderForm.updateMany).not.toHaveBeenCalled();
     });
 
@@ -136,7 +136,7 @@ describe('archive', () => {
       const cutoff = new Date(now.getTime() - 7 * DAY);
       expect(prisma.jobOrderForm.updateMany.mock.calls[0][0]).toEqual({
         where: {
-          status: FormStatus.APPROVED,
+          status: { in: [FormStatus.APPROVED, FormStatus.DECLINED] },
           archivedAt: null,
           decidedAt: { lt: cutoff },
           OR: [{ unarchivedAt: null }, { unarchivedAt: { lt: cutoff } }],
@@ -156,7 +156,7 @@ describe('archive', () => {
       const { svc, prisma } = make(null);
       prisma.jobOrderForm.updateMany.mockResolvedValue({ count: 4 });
       expect(await svc.archiveAllAccepted('c1')).toEqual({ archived: 4 });
-      expect(prisma.jobOrderForm.updateMany.mock.calls[0][0].where).toEqual({ status: FormStatus.APPROVED, archivedAt: null });
+      expect(prisma.jobOrderForm.updateMany.mock.calls[0][0].where).toEqual({ status: { in: [FormStatus.APPROVED, FormStatus.DECLINED] }, archivedAt: null });
     });
   });
 });

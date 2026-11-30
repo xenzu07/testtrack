@@ -11,7 +11,8 @@ export type Status =
   | 'CANCELLED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type PriorityLevel = 'P1' | 'P2' | 'P3' | 'P4';
-export type FormStatus = 'SUBMITTED' | 'RECEIVED' | 'APPROVED' | 'RETURNED';
+// RETURNED is no longer set (older forms only); the GSO now declines instead
+export type FormStatus = 'SUBMITTED' | 'RECEIVED' | 'APPROVED' | 'DECLINED' | 'RETURNED';
 
 // a reporter's signed Job Order Form (signature only as a short-lived link)
 export interface JobOrderFormView {

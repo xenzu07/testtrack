@@ -68,12 +68,13 @@ describe('notification rules', () => {
       'form.new',
     ]);
     const back = messagesFor(
-      { type: 'form.decided', reportId: 'r1', formId: 'f1', actorId: 'c', action: 'return', note: 'Add your office' },
+      { type: 'form.decided', reportId: 'r1', formId: 'f1', actorId: 'c', action: 'decline', note: 'Not a campus facility' },
       ctx,
     );
     expect(back).toHaveLength(1);
     expect(back[0].to).toEqual(['rep']);
-    expect(back[0].body).toContain('Add your office');
+    expect(back[0].title).toBe('Request declined');
+    expect(back[0].body).toContain('Not a campus facility');
   });
 
   it('dedupe keys are stable per occurrence and differ per recipient kind', () => {

@@ -90,7 +90,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
     final done = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => f == null || f['status'] == 'RETURNED'
+        builder: (_) => f == null
             ? RepFormScreen(reportId: r['id'] as String)
             : RepFormDetailScreen(formId: f['id'] as String),
       ),
@@ -331,8 +331,11 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       'DELAYED' => 'Paused for now',
       'COMPLETED' => first != null ? '$first finished · the GSO is checking' : 'Finished · the GSO is checking',
       'CLOSED' => 'Fixed and verified',
+      'CANCELLED' => 'The GSO declined this request',
       _ => statusText(status),
     };
+    final declined = status == 'CANCELLED';
+    final declineReason = (r['jobOrderForm'] as Map?)?['decisionNote'] as String?;
     // a pause before the work started stays on that step
     final step = status == 'DELAYED' && pausedFrom(r) == 'ASSIGNED' ? _stepOf('ASSIGNED') : _stepOf(status);
     final allDone = status == 'CLOSED';
@@ -342,8 +345,8 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         Row(children: [
           tech != null
               ? Avatar(tech, size: 44)
-              : IconSquare(status == 'CLOSED' ? V2Icons.check : V2Icons.clock,
-                  status == 'CLOSED' ? c.acf : const Color(0xFF4F6258),
+              : IconSquare(status == 'CLOSED' ? V2Icons.check : (declined ? V2Icons.close : V2Icons.clock),
+                  status == 'CLOSED' ? c.acf : (declined ? const Color(0xFFD6456A) : const Color(0xFF4F6258)),
                   size: 44, radius: 22),
           const SizedBox(width: 12),
           Expanded(
@@ -351,11 +354,17 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
               Text(headline, style: v2Text(size: 15, weight: FontWeight.w700, color: c.tx, height: 1.35)),
               if (status == 'DELAYED')
                 Meta(_pausedWhy(r))
+              else if (declined)
+                Meta(declineReason != null
+                    ? 'Reason: ${asClause(declineReason)}. If the problem continues, you can report it again.'
+                    : 'If the problem continues, you can report it again.')
               else if (meta.isNotEmpty)
                 Meta(meta),
             ]),
           ),
         ]),
+        // a declined request never went down the repair path
+        if (!declined) ...[
         const SizedBox(height: 14),
         Row(children: [
           for (var i = 0; i < _steps.length; i++) ...[
@@ -404,6 +413,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
             ],
           ]);
         }),
+        ],
       ]),
     );
   }
@@ -420,10 +430,10 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
     final c = context.v;
     final f = r['jobOrderForm'] as Map?;
     return MCard(
-      borderColor: f == null || f['status'] == 'RETURNED' ? c.acl : null,
+      borderColor: f == null ? c.acl : null,
       onTap: openForm,
       child: Row(children: [
-        IconSquare(V2Icons.pencil, f?['status'] == 'RETURNED' ? const Color(0xFFD6456A) : c.acf, size: 36, iconSize: 18),
+        IconSquare(V2Icons.pencil, formDeclined(r) ? const Color(0xFFD6456A) : c.acf, size: 36, iconSize: 18),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -431,11 +441,9 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
                 style: v2Text(size: 14, weight: FontWeight.w700, color: c.tx, height: 1.35)),
             Meta(f == null
                 ? 'Not signed yet. The GSO needs it before work starts.'
-                : f['status'] == 'RETURNED'
-                    ? 'Returned: ${f['decisionNote'] ?? 'please change and sign again'}'
-                    : (f['revision'] ?? 1) > 1
-                        ? 'Signed again ${shortLocalDay(f['submittedAt'])}'
-                        : 'Signed when you sent the report'),
+                : formDeclined(r)
+                    ? 'Declined${f['decisionNote'] != null ? ': ${f['decisionNote']}' : ''}'
+                    : 'Signed when you sent the report'),
           ]),
         ),
         const SizedBox(width: 8),
@@ -479,7 +487,12 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         title = 'Request accepted';
         dot = c.acf;
         text = 'The GSO accepted your Job Order Form.';
+      } else if (said.startsWith('Job Order Form') && said.contains(' declined by ')) {
+        title = 'Request declined';
+        dot = c.red;
+        text = said.replaceFirst(RegExp(r'^Job Order Form \S+ declined by [^:]+: '), 'Reason: ');
       } else if (said.startsWith('Job Order Form') && said.contains('returned for changes')) {
+        // older forms, from before requests were declined instead
         title = 'Form returned';
         dot = c.red;
         text = said.replaceFirst(RegExp(r'^Job Order Form \S+ returned for changes: '), 'The GSO asked: ');

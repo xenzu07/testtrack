@@ -52,7 +52,7 @@ export type NotifyEvent =
       reportId: string;
       formId: string;
       actorId: string;
-      action: 'receive' | 'approve' | 'return';
+      action: 'receive' | 'approve' | 'decline';
       note?: string | null;
     }
   | {
@@ -283,7 +283,7 @@ export function messagesFor(e: NotifyEvent, r: ReportContext): Message[] {
           ? ['Form received', `${form} was received by the GSO.`]
           : e.action === 'approve'
             ? ['Form approved', `${form} was approved.`]
-            : ['Form needs changes', clip(`${form} was returned${e.note ? `: ${e.note}` : ''}. Edit and sign it again.`)];
+            : ['Request declined', clip(`${form} was declined by the GSO${e.note ? `: ${e.note.replace(/[.!\s]+$/, '')}` : ''}. If the problem continues, you can report it again.`)];
       return [{ to: [r.reporterId], kind: 'form.status', title, body, formId: e.formId }];
     }
 

@@ -48,6 +48,7 @@ function logTitle(l: StatusLog): { title: string; dot: string } {
   if (l.oldStatus === 'DELAYED' && l.newStatus !== 'DELAYED') return { title: 'Resumed', dot: STATUS_DOT[l.newStatus] };
   if (r.startsWith('Job Order Form') && r.includes(' approved')) return { title: 'Request accepted', dot: 'review' };
   if (r.startsWith('Job Order Form') && r.includes('returned for changes')) return { title: 'Form returned', dot: 'delayed' };
+  if (r.startsWith('Job Order Form') && r.includes(' declined')) return { title: 'Request declined', dot: 'cancelled' };
   if (r.startsWith('Job Order Form') && r.includes('received by the GSO')) return { title: 'Form received', dot: 'review' };
   return { title: statusLabel(l.newStatus), dot: STATUS_DOT[l.newStatus] };
 }
@@ -148,16 +149,19 @@ export default function ReportDetailPage() {
         </div>
         <div className="head-badges">
           {/* an archived report is finished: "Archived" says it all */}
-          {report.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <StatusBadge status={report.status} />}
+          {report.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <StatusBadge status={report.status} report />}
           {job && hasJob && isOverdue(job) && <Flag kind="danger">Overdue</Flag>}
           <PriorityBadge priority={report.priority} />
           <RefreshButton onClick={() => void load()} />
         </div>
       </div>
 
-      <div className="card card-tight">
-        <StatusStepper status={report.status} pausedFrom={openDelay(job)?.previousStatus} />
-      </div>
+      {/* a declined request never went down the repair path */}
+      {report.status !== 'CANCELLED' && (
+        <div className="card card-tight">
+          <StatusStepper status={report.status} pausedFrom={openDelay(job)?.previousStatus} />
+        </div>
+      )}
 
       <div className="grid-2 detail-grid">
         <div className="detail-main">
@@ -308,7 +312,7 @@ function StagePanel({
   if (!report.jobOrder || !job) {
     const form = report.jobOrderForm;
     if (!form) return <NoFormStage report={report} />;
-    if (form.status === 'RETURNED') return <ReturnedStage report={report} />;
+    if (form.status === 'DECLINED' || form.status === 'RETURNED') return <DeclinedStage report={report} />;
     if (form.status !== 'APPROVED') return <AcceptRequestStage report={report} onDone={onDone} />;
     return <ReviewStage report={report} tradeUnits={tradeUnits} onDone={onDone} />;
   }
@@ -335,7 +339,7 @@ function StagePanel({
 
 /* ---------- step 1: the reporter's signed job request ---------- */
 
-// Step 1 card: the reporter's job request, to accept or return.
+// Step 1 card: the reporter's job request, to accept or decline.
 function JobRequestCard({
   tag,
   title,
@@ -404,16 +408,16 @@ function NoFormStage({ report }: { report: Report }) {
 function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => void }) {
   const summary = report.jobOrderForm!;
   const form = useForm(summary.id);
-  const [returning, setReturning] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function act(action: 'approve' | 'return') {
+  async function act(action: 'approve' | 'decline') {
     setBusy(true);
     setError(null);
     try {
-      await api.post(`/job-order-forms/${summary.id}/${action}`, action === 'return' ? { reason: reason.trim() } : {});
+      await api.post(`/job-order-forms/${summary.id}/${action}`, action === 'decline' ? { reason: reason.trim() } : {});
       onDone();
     } catch (e) {
       setError(errorMessage(e));
@@ -425,7 +429,7 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
     <JobRequestCard
       tag={<ActionNeeded />}
       title="Accept the job request"
-      lead={`${report.reporter.fullName} sent a signed Job Order Form with the report. Accept it to start routing, or return it if something is missing.`}
+      lead={`${report.reporter.fullName} sent a signed Job Order Form with the report. Accept it to start routing, or decline it if it can't be done.`}
     >
       <FormSummaryRow
         form={summary}
@@ -462,22 +466,25 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
         <Link to={`/forms/${summary.id}`}>See the full form</Link>
       </p>
 
-      {returning ? (
+      {declining ? (
         <div className="section">
           <label className="field" style={{ marginTop: 0 }}>
-            What should the reporter change?
+            Why is the request declined? The reporter will see this.
             <textarea
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Example: Please add the section adviser's contact number."
+              placeholder="Example: This is a private item, not campus property."
             />
           </label>
+          <p className="muted small" style={{ margin: '0 0 8px' }}>
+            The report ends here and no job order is made. The reporter is notified and can report again if the problem continues.
+          </p>
           <div className="btn-row">
-            <button type="button" className="btn btn-primary" disabled={busy || reason.trim().length < 5} onClick={() => void act('return')}>
-              {busy ? 'Sending...' : 'Return for revision'}
+            <button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < 5} onClick={() => void act('decline')}>
+              {busy ? 'Declining...' : 'Decline and notify reporter'}
             </button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReturning(false)}>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDeclining(false)}>
               Cancel
             </button>
           </div>
@@ -488,8 +495,8 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
             <CheckIcon />
             {busy ? 'Accepting...' : 'Accept request'}
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => setReturning(true)}>
-            Return for revision
+          <button type="button" className="btn" disabled={busy} onClick={() => setDeclining(true)}>
+            Decline request
           </button>
         </div>
       )}
@@ -499,35 +506,29 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
   );
 }
 
-function ReturnedStage({ report }: { report: Report }) {
+function DeclinedStage({ report }: { report: Report }) {
   const summary = report.jobOrderForm!;
   const form = useForm(summary.id);
   return (
     <JobRequestCard
-      tag={<Flag kind="warn">Returned</Flag>}
-      title="Waiting for the revised form"
+      tag={<Flag kind="danger">Declined</Flag>}
+      title="Request declined"
       lead={
         <>
-          You returned the request{form?.decidedAt ? ` on ${formatDateTime(form.decidedAt)}` : ''}. It stays here until{' '}
-          {report.reporter.fullName} revises and signs it again.
+          {form?.decidedBy ? `${form.decidedBy.fullName} declined` : 'The GSO declined'} the request
+          {form?.decidedAt ? ` on ${formatDateTime(form.decidedAt)}` : ''}. {report.reporter.fullName} was notified.
         </>
       }
     >
       {summary.decisionNote && (
         <div className="ask">
-          <b>You asked:</b> {summary.decisionNote}
+          <b>Reason:</b> {summary.decisionNote}
         </div>
       )}
       <div style={{ marginTop: 14 }}>
-        <FormSummaryRow
-          form={summary}
-          line={`Revision ${summary.revision} · signed ${formatDateTime(form?.signedAt ?? summary.submittedAt)}`}
-        />
+        <FormSummaryRow form={summary} line={`Signed ${formatDateTime(form?.signedAt ?? summary.submittedAt)}`} />
       </div>
-      <p className="muted small" style={{ margin: '10px 0 0' }}>
-        You'll get a notification when the revised form arrives. It opens here as received, ready to accept.
-      </p>
-      <Locked>No job order can be created until a revised form is accepted.</Locked>
+      <Locked>No job order will be made for this report. If the problem continues, the reporter can report it again.</Locked>
     </JobRequestCard>
   );
 }

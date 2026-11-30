@@ -14,7 +14,7 @@ export default function FormDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<'approve' | 'return' | null>(null);
+  const [mode, setMode] = useState<'approve' | 'decline' | null>(null);
   const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
@@ -32,11 +32,11 @@ export default function FormDetailPage() {
     if (form && e.reportId === form.reportId) void load();
   });
 
-  async function act(action: 'receive' | 'approve' | 'return') {
+  async function act(action: 'receive' | 'approve' | 'decline') {
     setBusy(true);
     setActionError(null);
     try {
-      const body = action === 'return' ? { reason: note } : action === 'approve' ? { note } : undefined;
+      const body = action === 'decline' ? { reason: note } : action === 'approve' ? { note } : undefined;
       setForm((await api.post<JobOrderFormView>(`/job-order-forms/${id}/${action}`, body)).data);
       setMode(null);
       setNote('');
@@ -188,10 +188,10 @@ export default function FormDetailPage() {
               )}
               {form.decidedAt && (
                 <li
-                  style={{ '--dot': form.status === 'APPROVED' ? 'var(--st-completed)' : 'var(--st-delayed)' } as CSSProperties}
+                  style={{ '--dot': form.status === 'APPROVED' ? 'var(--st-completed)' : 'var(--st-cancelled)' } as CSSProperties}
                 >
                   <div className="tl-head">
-                    <span className="tl-status">{form.status === 'APPROVED' ? 'Approved' : 'Returned for changes'}</span>
+                    <span className="tl-status">{form.status === 'APPROVED' ? 'Approved' : form.status === 'RETURNED' ? 'Returned for changes' : 'Declined'}</span>
                     <span className="tl-time">{formatDateTime(form.decidedAt)}</span>
                   </div>
                   {form.decidedBy && <p>{form.decidedBy.fullName}</p>}
@@ -213,24 +213,24 @@ export default function FormDetailPage() {
                     Mark received
                   </button>
                 )}
-                <button className="btn btn-ghost" disabled={busy} onClick={() => setMode('return')}>
-                  Return for changes
+                <button className="btn btn-ghost" disabled={busy} onClick={() => setMode('decline')}>
+                  Decline request
                 </button>
               </div>
             )}
             {open && mode && (
               <div className="section">
                 <label className="field">
-                  {mode === 'return' ? 'What should the requester change? (required)' : 'Remarks (optional)'}
+                  {mode === 'decline' ? 'Why is the request declined? The reporter will see this. (required)' : 'Remarks (optional)'}
                   <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
                 </label>
                 <div className="btn-row">
                   <button
                     className="btn btn-primary"
-                    disabled={busy || (mode === 'return' && note.trim().length < 5)}
+                    disabled={busy || (mode === 'decline' && note.trim().length < 5)}
                     onClick={() => void act(mode)}
                   >
-                    {mode === 'return' ? 'Return to requester' : 'Approve form'}
+                    {mode === 'decline' ? 'Decline and notify reporter' : 'Approve form'}
                   </button>
                   <button className="btn btn-ghost" disabled={busy} onClick={() => setMode(null)}>
                     Cancel
@@ -238,13 +238,13 @@ export default function FormDetailPage() {
                 </div>
               </div>
             )}
-            {form.status === 'RETURNED' && (
-              <p className="notice">Waiting for the requester to correct and re-sign the form.</p>
+            {form.status === 'DECLINED' && (
+              <p className="notice">This request was declined and the reporter was notified. No job order will be made.</p>
             )}
             {actionError && <p className="error-text">{actionError}</p>}
           </div>
 
-          {form.status === 'APPROVED' && <FormArchiveCard form={form} onChanged={() => void load()} />}
+          {(form.status === 'APPROVED' || form.status === 'DECLINED') && <FormArchiveCard form={form} onChanged={() => void load()} />}
 
           <div className="card">
             <h2>Printable copy</h2>

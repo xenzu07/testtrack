@@ -33,7 +33,7 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
       final res = await ApiClient.instance.dio.get('/reports/mine', queryParameters: {'archived': 'true'});
       final list = List<Map<String, dynamic>>.from((res.data as List).map((e) => Map<String, dynamic>.from(e)));
       // most recently closed first
-      String closed(Map r) => reachedAt(r, 'CLOSED') ?? r['createdAt'] as String;
+      String closed(Map r) => reachedAt(r, 'CLOSED') ?? reachedAt(r, 'CANCELLED') ?? r['createdAt'] as String;
       list.sort((a, b) => closed(b).compareTo(closed(a)));
       reports = list;
     } catch (e) {
@@ -80,7 +80,7 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
     final groups = <String, List<Map<String, dynamic>>>{};
     final now = DateTime.now();
     for (final r in reports) {
-      final d = DateTime.tryParse('${reachedAt(r, 'CLOSED') ?? r['createdAt']}')?.toLocal() ?? now;
+      final d = DateTime.tryParse('${reachedAt(r, 'CLOSED') ?? reachedAt(r, 'CANCELLED') ?? r['createdAt']}')?.toLocal() ?? now;
       final key = d.year == now.year ? monthName(d.month) : '${monthName(d.month)} ${d.year}';
       groups.putIfAbsent(key, () => []).add(r);
     }
@@ -90,7 +90,9 @@ class _RepArchivedScreenState extends State<RepArchivedScreen> {
   Widget _row(BuildContext context, Map<String, dynamic> r) {
     final c = context.v;
     final when = [
-      'Closed ${shortLocalDay(reachedAt(r, 'CLOSED') ?? r['createdAt'])}',
+      r['status'] == 'CANCELLED'
+          ? 'Declined ${shortLocalDay(reachedAt(r, 'CANCELLED') ?? r['createdAt'])}'
+          : 'Closed ${shortLocalDay(reachedAt(r, 'CLOSED') ?? r['createdAt'])}',
       if (r['feedback'] != null) 'you rated ${r['feedback']['rating']}',
     ].join(' · ');
     return InkWell(

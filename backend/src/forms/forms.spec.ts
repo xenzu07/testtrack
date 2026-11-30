@@ -154,9 +154,11 @@ describe('FormsService rules', () => {
   it('only the reporter of the report can submit, and not for a closed report', async () => {
     await expect(make(report({ reporterId: 'someone' })).svc.submit('u1', dto, file(png()))).rejects.toThrow('Report not found');
     await expect(make(report({ status: 'CLOSED' })).svc.submit('u1', dto, file(png()))).rejects.toBeInstanceOf(BadRequestException);
+    // a declined request is finished too
+    await expect(make(report({ status: 'CANCELLED' })).svc.submit('u1', dto, file(png()))).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('one form per report: a second one is refused unless the first was returned', async () => {
+  it('one form per report: a second one is refused', async () => {
     const { svc, storage } = make(report({ jobOrderForm: { formNo: 'JOF-2026-0001', status: FormStatus.RECEIVED } }));
     await expect(svc.submit('u1', dto, file(png()))).rejects.toBeInstanceOf(ConflictException);
     expect(storage.uploadImage).not.toHaveBeenCalled();
@@ -171,8 +173,31 @@ describe('FormsService rules', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'C' }) },
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     });
-    await expect(svc.decide('f1', 'c1', 'return', 'Please add the room number')).rejects.toThrow('already approved');
+    await expect(svc.decide('f1', 'c1', 'decline', 'Not a campus facility')).rejects.toThrow('already approved');
     expect(tx.statusLog.create).not.toHaveBeenCalled();
+  });
+
+  it('declining a request ends the report and tells the reporter why', async () => {
+    const tx = {
+      jobOrderForm: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      report: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      statusLog: { create: jest.fn() },
+    };
+    const loaded = { id: 'f1', formNo: 'JOF-1', status: FormStatus.RECEIVED, reportId: 'r1', requesterId: 'u1', receivedAt: new Date(), report: { status: 'UNDER_REVIEW' } };
+    const { svc } = make(null, {
+      jobOrderForm: { findUnique: jest.fn().mockResolvedValue(loaded) },
+      user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'C' }) },
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+    });
+    jest.spyOn(svc as any, 'present').mockResolvedValue({});
+    const statusChanged = jest.fn();
+    (svc as any).events = { statusChanged };
+    await svc.decide('f1', 'c1', 'decline', 'Not a campus facility');
+    expect(statusChanged.mock.calls[0][0]).toMatchObject({ status: 'CANCELLED', message: 'Your request JOF-1 was declined' });
+    expect(tx.jobOrderForm.updateMany.mock.calls[0][0].data).toMatchObject({ status: FormStatus.DECLINED, decisionNote: 'Not a campus facility' });
+    expect(tx.report.updateMany).toHaveBeenCalledWith({ where: { id: 'r1', status: 'UNDER_REVIEW' }, data: { status: 'CANCELLED' } });
+    expect(tx.statusLog.create.mock.calls[0][0].data).toMatchObject({ oldStatus: 'UNDER_REVIEW', newStatus: 'CANCELLED' });
+    expect(tx.statusLog.create.mock.calls[0][0].data.remarks).toContain('declined by C: Not a campus facility');
   });
 
   it('other reporters cannot view a form; coordinators can', async () => {
