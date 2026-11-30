@@ -2,7 +2,7 @@
 // the technician recommendation.
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
-import { PRIORITIES, PRIORITY_LABEL, REVIEW_FLAG_LABEL, formatDateTime } from '../format';
+import { MAX_PRIORITY_SCORE, PRIORITIES, PRIORITY_LABEL, REVIEW_FLAG_LABEL, formatDateTime } from '../format';
 import { Flag } from '../ui';
 import type {
   PriorityDetails,
@@ -82,7 +82,7 @@ export function PriorityPanel({ report, onChanged }: { report: Report; onChanged
           {data.needsReview && <Flag kind="warn">Needs review</Flag>}
           <span className={`badge p-${data.priority ?? 'none'}`}>
             {priorityName(data.priority)}
-            {!overridden && data.priorityScore !== null && ` · score ${data.priorityScore}`}
+            {!overridden && data.priorityScore !== null && ` · score ${data.priorityScore} of ${MAX_PRIORITY_SCORE}`}
           </span>
         </span>
       </div>
@@ -115,6 +115,19 @@ export function PriorityPanel({ report, onChanged }: { report: Report; onChanged
                 </td>
               </tr>
             ))}
+            {data.priorityScore !== null && (
+              <tr>
+                <td>
+                  <strong>Total score</strong>
+                </td>
+                <td />
+                <td className="num">
+                  <strong>
+                    {data.priorityScore} / {MAX_PRIORITY_SCORE}
+                  </strong>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         <p className="muted small">
@@ -149,7 +162,7 @@ export function PriorityPanel({ report, onChanged }: { report: Report; onChanged
             <strong>Changed to {priorityName(data.priority)} by a coordinator</strong>
             <span className="muted small">
               The system calculated {priorityName(data.autoPriority)}
-              {data.priorityScore !== null && ` (score ${data.priorityScore})`}.
+              {data.priorityScore !== null && ` (score ${data.priorityScore} of ${MAX_PRIORITY_SCORE})`}.
             </span>
           </div>
           <button type="button" className="btn" disabled={busy} onClick={() => startEdit(data.priority ?? 'AUTO')}>

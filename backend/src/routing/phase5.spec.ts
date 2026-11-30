@@ -1,4 +1,11 @@
-import { URGENCY_FOR_LEVEL, levelFor, scorePriority } from '../priority/priority-scoring';
+import {
+  MAX_PRIORITY_SCORE,
+  PRIORITY_WEIGHTS,
+  THRESHOLDS,
+  URGENCY_FOR_LEVEL,
+  levelFor,
+  scorePriority,
+} from '../priority/priority-scoring';
 import { PriorityService } from '../priority/priority.service';
 import { MAX_ACTIVE_JOBS, rankTechnicians, recommended } from './assignment-recommender';
 
@@ -14,9 +21,9 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
     const wiring = scorePriority({ ...base, categorySeverity: 4, safetyHazard: true, affectedPeople: 2 });
     expect([wiring.score, wiring.level]).toEqual([70, 'P1']);
     const leak = scorePriority({ ...base, categorySeverity: 3, blocksUse: true, affectedPeople: 1 });
-    expect([leak.score, leak.level]).toEqual([42, 'P3']);
+    expect([leak.score, leak.level]).toEqual([47, 'P3']);
     const toilet = scorePriority({ ...base, categorySeverity: 3, blocksUse: true, affectedPeople: 3 });
-    expect([toilet.score, toilet.level]).toEqual([52, 'P2']);
+    expect([toilet.score, toilet.level]).toEqual([62, 'P2']);
     const chair = scorePriority({ ...base, categorySeverity: 1 });
     expect([chair.score, chair.level]).toEqual([6, 'P4']);
   });
@@ -32,9 +39,11 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
     expect(r.level).toBe('P2');
   });
 
-  it('tops out at 90 from four factors, with no count of other reports', () => {
+  it('tops out at 100 from four factors, with no count of other reports', () => {
     const max = scorePriority({ ...base, categorySeverity: 4, safetyHazard: true, blocksUse: true, affectedPeople: 3 });
-    expect([max.score, max.level]).toEqual([90, 'P1']);
+    expect(MAX_PRIORITY_SCORE).toBe(100);
+    expect([max.score, max.level]).toEqual([MAX_PRIORITY_SCORE, 'P1']);
+    expect(max.factors.reduce((s, f) => s + f.max, 0)).toBe(MAX_PRIORITY_SCORE);
     expect(max.factors.map((f) => f.key)).toEqual(['severity', 'safetyHazard', 'blocksUse', 'affectedPeople']);
   });
 
@@ -47,8 +56,19 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
   it('explains itself: factor points add up to the score, and there is no urgency factor', () => {
     const r = scorePriority({ ...base, categorySeverity: 3, blocksUse: true, affectedPeople: 3 });
     expect(r.factors.reduce((s, f) => s + f.points, 0)).toBe(r.score);
-    expect(r.factors.map((f) => f.max).reduce((a, b) => a + b, 0)).toBe(90);
+    expect(r.factors.map((f) => f.max).reduce((a, b) => a + b, 0)).toBe(100);
     expect(r.factors.map((f) => f.key)).not.toContain('urgency');
+  });
+
+  // guards the adjustable settings (see "HOW TO ADJUST" in priority-scoring.ts)
+  it('keeps the adjustable weights valid: total 100, rising points, ordered thresholds', () => {
+    const rising = (xs: readonly number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]);
+    expect(rising(PRIORITY_WEIGHTS.severity.slice(1))).toBe(true);
+    expect(rising(PRIORITY_WEIGHTS.affectedPeople)).toBe(true);
+    expect(PRIORITY_WEIGHTS.severity).toHaveLength(5);
+    expect(PRIORITY_WEIGHTS.affectedPeople).toHaveLength(4);
+    expect(MAX_PRIORITY_SCORE).toBe(100);
+    expect(THRESHOLDS.P1 > THRESHOLDS.P2 && THRESHOLDS.P2 > THRESHOLDS.P3 && THRESHOLDS.P3 > 0).toBe(true);
   });
 
   it('writes the same level as the urgency word', () => {

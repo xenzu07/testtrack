@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import {
+  MAX_PRIORITY_SCORE,
   TRIAGE_STATUSES,
   PRIORITY_LABEL,
   isTriageReport,
@@ -228,7 +229,7 @@ export default function ReportsPage() {
                   className={r.priority === 'P1' ? 'row-critical' : ''}
                 >
                   <td data-label="Priority">
-                    <span title={r.priorityScore !== null ? `Score ${r.priorityScore} / 100` : undefined}>
+                    <span title={r.priorityScore !== null ? `Score ${r.priorityScore} / ${MAX_PRIORITY_SCORE}` : undefined}>
                       <PriorityBadge priority={r.priority} />
                     </span>
                   </td>

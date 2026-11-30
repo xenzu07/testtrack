@@ -7,6 +7,9 @@ export const PRIORITY_LABEL: Record<PriorityLevel, string> = {
   P3: 'Medium',
   P4: 'Low',
 };
+// highest possible priority score (four factors: 30 + 30 + 20 + 20); keep in
+// step with MAX_PRIORITY_SCORE in backend/src/priority/priority-scoring.ts
+export const MAX_PRIORITY_SCORE = 100;
 // sort key: unscored reports go last
 export const priorityRank = (p: PriorityLevel | null | undefined) => (p ? PRIORITIES.indexOf(p) : 9);
 
