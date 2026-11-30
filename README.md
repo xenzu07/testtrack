@@ -363,9 +363,9 @@ dart run tool/firebase_defines.dart path/to/google-services.json
 flutter build apk --release --dart-define-from-file=dart_defines.json --dart-define=API_URL=https://facilitrack-api.onrender.com
 ```
 
-Without `dart_defines.json` the app still builds, but phones get no push notifications (the in-app list still works). The API must also have `FIREBASE_SERVICE_ACCOUNT_BASE64` set (on Render too) to send them.
+The tool also writes `android/app/src/main/res/values/firebase_config.xml`, which lets Android start Firebase when a push arrives while the app is completely closed (neither file is committed). Without them the app still builds, but phones get no push notifications (the in-app list still works). The API must also have `FIREBASE_SERVICE_ACCOUNT_BASE64` set (on Render too) to send them.
 
-The app asks before using notifications and the camera (explaining why first), and on Android offers to run in the background so pushes arrive on phones that stop closed apps to save battery. Profile > App permissions shows each one and turns it on later. PDFs open in a browser the user picks, after a confirmation.
+The app asks before using notifications, the camera and the photo gallery (explaining why first). On Android it also offers to run in the background and, on phones that stop swiped-away apps (Xiaomi, Oppo, Vivo, realme, Huawei and others), opens the phone's Autostart setting, so pushes arrive while the app is closed. Profile > App permissions shows each one and turns it on later. PDFs open in a browser the user picks, after a confirmation.
 
 The APK is written to `mobile/build/app/outputs/flutter-apk/app-release.apk`. Share it as `FaciliTrack.apk`; installing it over an older copy updates the app. An iPhone build needs a Mac with Xcode and an Apple developer account.
 

@@ -1,5 +1,7 @@
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../features/tech/v2.dart';
@@ -11,23 +13,50 @@ import 'nav.dart';
 ///
 ///   notifications   job and report updates, also while the app is closed
 ///   camera          photos of the problem and of the finished work
+///   gallery         choosing an existing photo (Android 13+: photos and
+///                   videos, or only selected ones; older: storage)
 ///   background      lets pushes arrive on phones that stop closed apps
 ///                   to save battery (Android only)
-///
-/// Gallery photos need no permission: Android and iOS let the user pick them
-/// in the system photo picker.
+///   autostart       the phone maker's "Autostart" page (Xiaomi, Oppo, Vivo,
+///                   realme, Huawei...): without it those phones stop the
+///                   app when it is swiped away, and its pushes with it
 class AppPermissions {
   AppPermissions._();
 
+  static const _native = MethodChannel('facilitrack/open');
+  static int? _sdk;
+  static Future<int> _sdkInt() async {
+    if (_sdk != null) return _sdk!;
+    try {
+      _sdk = await _native.invokeMethod<int>('sdkInt') ?? 33;
+    } catch (_) {
+      _sdk = 33;
+    }
+    return _sdk!;
+  }
+
+  /// The gallery permission for this phone.
+  static Future<Permission> galleryPermission() async =>
+      _android && await _sdkInt() < 33 ? Permission.storage : Permission.photos;
+
+  // widget tests pretend to be Android but have no phone behind them
+  static final bool _test = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
   static bool get _mobile =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
-  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !_test &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  static bool get _android => _mobile && defaultTargetPlatform == TargetPlatform.android;
 
   static const notificationsWhy =
       'FACILITRACK sends you updates about your reports and jobs: when a job is offered, '
       'when work starts or is finished, and when the GSO accepts or declines a request. '
       'They also arrive when the app is closed.';
   static const cameraWhy = 'The camera is used to take a photo of the problem or of the finished work.';
+  static const galleryWhy = 'Access to your photos is used to attach a picture you already took of the problem or of the finished work.';
+  static const autostartWhy =
+      'On this phone, FACILITRACK also needs to be allowed to start automatically. Otherwise the phone stops it '
+      'when you swipe it away, and notifications only arrive after you open the app again. '
+      'On the next screen, turn FACILITRACK on.';
   static const backgroundWhy =
       'Some phones stop closed apps to save battery, so their notifications arrive late or not at all. '
       'Allow FACILITRACK to run in the background so updates reach you right away.';
@@ -47,6 +76,35 @@ class AppPermissions {
         context: context,
       );
 
+  static Future<bool> gallery({BuildContext? context}) async {
+    final p = await galleryPermission();
+    if (context != null && !context.mounted) return false;
+    return ensure(p, title: 'Allow access to your photos?', why: galleryWhy, context: context);
+  }
+
+  /// Whether this phone has a maker's Autostart page (Android only).
+  static Future<bool> hasAutostart() async {
+    if (!_android) return false;
+    try {
+      return await _native.invokeMethod<bool>('hasAutostart') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Explains, then opens the maker's Autostart page. There is no way to
+  /// read that setting back, so this only opens it.
+  static Future<void> autostart({BuildContext? context}) async {
+    if (!await hasAutostart()) return;
+    final ctx = context ?? navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    final go = await _explain(ctx, 'Allow Autostart?', autostartWhy, 'Open setting');
+    if (go != true) return;
+    try {
+      await _native.invokeMethod<bool>('openAutostart');
+    } catch (_) {}
+  }
+
   /// Battery saving exemption, so pushes are not held back (Android only).
   static Future<bool> background({BuildContext? context}) async {
     if (!_android) return true;
@@ -61,8 +119,18 @@ class AppPermissions {
   static Future<bool> granted(Permission p) async {
     if (!_mobile) return true;
     if (p == Permission.ignoreBatteryOptimizations && !_android) return true;
-    final st = await p.status;
+    final st = await _status(p);
     return st.isGranted || st.isLimited;
+  }
+
+  // without the permission plugin (desktop builds, widget tests) there is
+  // nothing to ask: treat it as allowed
+  static Future<PermissionStatus> _status(Permission p) async {
+    try {
+      return await p.status;
+    } on MissingPluginException {
+      return PermissionStatus.granted;
+    }
   }
 
   /// Explains [why], then asks. Returns whether the permission is allowed.
@@ -73,7 +141,7 @@ class AppPermissions {
     BuildContext? context,
   }) async {
     if (!_mobile) return true;
-    var st = await p.status;
+    var st = await _status(p);
     if (st.isGranted || st.isLimited) return true;
     final ctx = context ?? navigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) {
@@ -117,7 +185,8 @@ class AppPermissions {
 
   // ------------------------------------------------------- after sign-in
 
-  static const _askedKey = 'permissions_asked_v1';
+  // v2: also Autostart, so phones that answered v1 are asked once more
+  static const _askedKey = 'permissions_asked_v2';
 
   /// Once per install, right after the first sign-in: notifications, then
   /// (Android) background running. "Not now" is respected; both can be turned
@@ -133,6 +202,9 @@ class AppPermissions {
     if (navigatorKey.currentContext == null) return;
     await prefs.setBool(_askedKey, true);
     final on = await notifications();
-    if (on) await background();
+    if (on) {
+      await background();
+      await autostart();
+    }
   }
 }

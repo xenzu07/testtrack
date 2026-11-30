@@ -4,6 +4,10 @@
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <!-- photos of the problem and of finished work (asked before the camera opens) -->
 <uses-permission android:name="android.permission.CAMERA"/>
+<!-- photos from the gallery: Android 13+ (all or only selected photos), older versions -->
+<uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+<uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
 <!-- lets the user exempt the app from battery saving, so pushes arrive while it is closed -->
 <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
@@ -58,6 +62,17 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- phone makers' Autostart pages (MainActivity.kt), so the app can open them -->
+        <package android:name="com.miui.securitycenter"/>
+        <package android:name="com.coloros.safecenter"/>
+        <package android:name="com.oplus.safecenter"/>
+        <package android:name="com.oppo.safe"/>
+        <package android:name="com.vivo.permissionmanager"/>
+        <package android:name="com.iqoo.secure"/>
+        <package android:name="com.huawei.systemmanager"/>
+        <package android:name="com.hihonor.systemmanager"/>
+        <package android:name="com.asus.mobilemanager"/>
+        <package android:name="com.letv.android.letvsafe"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

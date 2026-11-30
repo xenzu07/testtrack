@@ -17,6 +17,8 @@ class PermissionsScreen extends StatefulWidget {
 class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindingObserver {
   static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   final on = <Permission, bool>{};
+  Permission? gallery;
+  bool autostart = false;
 
   @override
   void initState() {
@@ -37,15 +39,22 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   }
 
   Future<void> load() async {
+    final g = await AppPermissions.galleryPermission();
+    final hasAutostart = await AppPermissions.hasAutostart();
     final next = <Permission, bool>{
       Permission.notification: await AppPermissions.granted(Permission.notification),
       Permission.camera: await AppPermissions.granted(Permission.camera),
+      g: await AppPermissions.granted(g),
       if (_android) Permission.ignoreBatteryOptimizations: await AppPermissions.granted(Permission.ignoreBatteryOptimizations),
     };
     if (!mounted) return;
-    setState(() => on
-      ..clear()
-      ..addAll(next));
+    setState(() {
+      gallery = g;
+      autostart = hasAutostart;
+      on
+        ..clear()
+        ..addAll(next);
+    });
   }
 
   Future<void> allow(Permission p) async {
@@ -53,7 +62,9 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
         ? AppPermissions.notifications(context: context)
         : p == Permission.camera
             ? AppPermissions.camera(context: context)
-            : AppPermissions.background(context: context);
+            : p == gallery
+                ? AppPermissions.gallery(context: context)
+                : AppPermissions.background(context: context);
     final ok = await asking;
     // notifications now allowed: register this phone for pushes
     if (ok && p == Permission.notification) await PushService.instance.register();
@@ -94,11 +105,25 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
               child: MBody(onRefresh: load, children: [
                 item(Permission.notification, V2Icons.bell, 'Notifications', AppPermissions.notificationsWhy),
                 item(Permission.camera, V2Icons.camera, 'Camera', AppPermissions.cameraWhy),
+                if (gallery != null) item(gallery!, V2Icons.image, 'Photos', AppPermissions.galleryWhy),
                 if (_android)
                   item(Permission.ignoreBatteryOptimizations, V2Icons.bolt, 'Run in the background',
                       AppPermissions.backgroundWhy),
-                Note.text('Photos from the gallery need no permission: you choose each one in the phone\'s photo picker.',
-                    icon: V2Icons.info),
+                if (autostart)
+                  MCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        V2Icon(V2Icons.bolt, size: 20, color: c.tx3),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('Autostart', style: v2Text(size: 15, weight: FontWeight.w700, color: c.tx))),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text(AppPermissions.autostartWhy, style: v2Text(size: 13.5, color: c.tx2, height: 1.45)),
+                      const SizedBox(height: 12),
+                      V2Button('Open setting', kind: BtnKind.pri, block: true,
+                          onPressed: () => AppPermissions.autostart(context: context)),
+                    ]),
+                  ),
               ]),
             ),
           ]),

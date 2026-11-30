@@ -125,14 +125,24 @@ class PushService {
       return false;
     }
     try {
-      await Firebase.initializeApp(
-        options: const FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _appId,
-          messagingSenderId: _senderId,
-          projectId: _projectId,
-        ),
-      );
+      // Android has usually started Firebase itself already, from
+      // res/values/firebase_config.xml: that is what lets a push be shown
+      // while the app is completely closed. Use that app; build one from the
+      // compiled-in settings only when it is missing.
+      if (Firebase.apps.isEmpty) {
+        try {
+          await Firebase.initializeApp();
+        } catch (_) {
+          await Firebase.initializeApp(
+            options: const FirebaseOptions(
+              apiKey: _apiKey,
+              appId: _appId,
+              messagingSenderId: _senderId,
+              projectId: _projectId,
+            ),
+          );
+        }
+      }
       await _initLocal();
       FirebaseMessaging.onMessage.listen((m) => _showForeground(m));
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _opened.add(m.data));

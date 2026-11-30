@@ -49,3 +49,4 @@ app.*.map.json
 
 # Firebase settings for builds (made by tool/firebase_defines.dart)
 /dart_defines.json
+/android/app/src/main/res/values/firebase_config.xml

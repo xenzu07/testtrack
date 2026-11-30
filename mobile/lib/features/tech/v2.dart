@@ -1178,10 +1178,10 @@ class PhotoPicker extends StatelessWidget {
 }
 
 /// Takes a photo or picks one, resized so uploads stay small on campus Wi-Fi.
-/// The camera is asked for first (with the reason); the gallery needs no
-/// permission (the system photo picker is used).
+/// The camera or the photos are asked for first, with the reason.
 Future<XFile?> takePhoto(ImageSource source) async {
-  if (source == ImageSource.camera && !await AppPermissions.camera()) return null;
+  final allowed = source == ImageSource.camera ? await AppPermissions.camera() : await AppPermissions.gallery();
+  if (!allowed) return null;
   return ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 70);
 }
 

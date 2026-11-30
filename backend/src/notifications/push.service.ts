@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PushDevice, PushPlatform } from '@prisma/client';
 import { createSign } from 'crypto';
@@ -30,10 +30,13 @@ interface ServiceAccount {
 export const ANDROID_CHANNEL_ID = 'facilitrack_updates';
 
 @Injectable()
-export class PushService implements OnModuleInit {
+export class PushService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PushService.name);
   private fcm: ServiceAccount | null = null;
   private fcmToken: { value: string; expires: number } | null = null;
+  // one token request at a time, shared by pushes sent together
+  private fcmTokenRequest: Promise<string> | null = null;
+  private tokenTimer: NodeJS.Timeout | null = null;
   private webPush = false;
   readonly vapidPublicKey: string | null;
 
@@ -49,6 +52,11 @@ export class PushService implements OnModuleInit {
         if (!json.project_id || !json.client_email || !json.private_key) throw new Error('missing fields');
         this.fcm = json;
         this.logger.log(`Phone push on (Firebase project "${json.project_id}")`);
+        // get the access token now and keep it fresh, so a push never waits
+        // for Google's token service
+        this.warmToken();
+        this.tokenTimer = setInterval(() => this.warmToken(), 40 * 60_000);
+        this.tokenTimer.unref?.();
       } catch (e) {
         this.logger.error(`FIREBASE_SERVICE_ACCOUNT_BASE64 is not a valid service-account key (${String(e)}); phone push is off`);
       }
@@ -69,6 +77,14 @@ export class PushService implements OnModuleInit {
     } else {
       this.logger.warn('Browser push is off: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set');
     }
+  }
+
+  onModuleDestroy() {
+    if (this.tokenTimer) clearInterval(this.tokenTimer);
+  }
+
+  private warmToken() {
+    this.accessToken().catch((e) => this.logger.warn(`Could not get the FCM access token: ${String(e)}`));
   }
 
   get status() {
@@ -153,8 +169,14 @@ export class PushService implements OnModuleInit {
 
   // OAuth access token for the FCM API from the service account (RS256 JWT),
   // cached until shortly before it expires
-  private async accessToken(): Promise<string> {
-    if (this.fcmToken && this.fcmToken.expires > Date.now() + 60_000) return this.fcmToken.value;
+  private accessToken(): Promise<string> {
+    // refreshed 15 minutes before it expires (the timer runs every 40)
+    if (this.fcmToken && this.fcmToken.expires > Date.now() + 15 * 60_000) return Promise.resolve(this.fcmToken.value);
+    this.fcmTokenRequest ??= this.requestToken().finally(() => (this.fcmTokenRequest = null));
+    return this.fcmTokenRequest;
+  }
+
+  private async requestToken(): Promise<string> {
     const sa = this.fcm!;
     const now = Math.floor(Date.now() / 1000);
     const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
