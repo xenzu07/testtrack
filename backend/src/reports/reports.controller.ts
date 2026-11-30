@@ -16,7 +16,7 @@ import {
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, Permissions } from '../auth/roles.decorator';
 import { ReportsService, SIMILAR_ONGOING } from './reports.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
@@ -24,6 +24,7 @@ import { RouteReportDto } from './dto/route-report.dto';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { photoUpload } from '../common/photo-upload';
 import { SignPhotoUrlsInterceptor } from '../storage/sign-photo-urls.interceptor';
+import { P } from '../auth/permissions';
 
 @Controller('reports')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -69,13 +70,13 @@ export class ReportsController {
     return this.reports.findMine(req.user.userId, archived === 'true');
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get()
   list(@Query() filters: ListReportsDto) {
     return this.reports.findAll(filters);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Patch(':id/route')
   route(
     @Param('id', ParseUUIDPipe) id: string,
@@ -86,7 +87,7 @@ export class ReportsController {
   }
 
   // opening a new report marks it Under review
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Patch(':id/review')
   review(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     return this.reports.startReview(id, req.user.userId);

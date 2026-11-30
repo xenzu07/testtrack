@@ -19,6 +19,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { PriorityService } from '../priority/priority.service';
 import { URGENCY_FOR_LEVEL, scorePriority } from '../priority/priority-scoring';
+import { P, can } from '../auth/permissions';
 
 // Internal triage data that reporters do not see. They do see the resulting
 // level as "urgency" (Low / Medium / High / Critical, set by the system) and
@@ -366,7 +367,7 @@ export class ReportsService {
     });
     if (!report) throw new NotFoundException('Report not found');
 
-    const isStaff = user.role === Role.COORDINATOR || user.role === Role.ADMIN;
+    const isStaff = can(user.role, P.GSO_MANAGE);
     if (!isStaff && report.reporterId !== user.userId) {
       throw new ForbiddenException('You cannot view this report');
     }

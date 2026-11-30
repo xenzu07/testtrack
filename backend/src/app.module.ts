@@ -13,11 +13,15 @@ import { RoutingModule } from './routing/routing.module';
 import { FormsModule } from './forms/forms.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AuditModule } from './audit/audit.module';
+import { SystemModule } from './system/system.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    AuditModule,
+    SystemModule,
     StorageModule,
     AuthModule,
     ReportsModule,

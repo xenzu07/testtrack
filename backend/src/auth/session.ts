@@ -14,6 +14,8 @@ export interface JwtPayload {
 export interface SessionUser {
   userId: string;
   role: Role;
+  // a bootstrapped account must set its own password before anything else
+  mustChangePassword?: boolean;
 }
 
 export const JWT_ALGORITHM = 'HS256' as const;
@@ -41,10 +43,10 @@ export async function resolveSessionUser(
   if (!payload?.sub || typeof payload.sub !== 'string') return null;
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, role: true, isActive: true, tokenVersion: true },
+    select: { id: true, role: true, isActive: true, tokenVersion: true, mustChangePassword: true },
   });
   if (!user || !user.isActive) return null;
   // tokens issued before this change carry no version and count as version 0
   if ((payload.ver ?? 0) !== user.tokenVersion) return null;
-  return { userId: user.id, role: user.role };
+  return { userId: user.id, role: user.role, mustChangePassword: user.mustChangePassword };
 }

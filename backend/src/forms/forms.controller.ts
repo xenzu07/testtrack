@@ -20,9 +20,10 @@ import { FormStatus, Role } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, Permissions } from '../auth/roles.decorator';
 import { DecideFormDto, ReturnFormDto, SubmitFormDto } from './dto/form.dto';
 import { FormsService, MAX_SIGNATURE_BYTES } from './forms.service';
+import { P } from '../auth/permissions';
 
 // the signature arrives as a small PNG drawn on the phone
 const signatureUpload = FileInterceptor('signature', {
@@ -90,7 +91,7 @@ export class FormsController {
   }
 
   // ---- coordinators/admins
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get()
   list(
     @Query('status', new ParseEnumPipe(FormStatus, { optional: true }))
@@ -100,14 +101,14 @@ export class FormsController {
     return this.forms.list(status, archived === 'true');
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Post(':id/receive')
   @HttpCode(200)
   receive(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     return this.forms.decide(id, req.user.userId, 'receive');
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Post(':id/approve')
   @HttpCode(200)
   approve(
@@ -118,7 +119,7 @@ export class FormsController {
     return this.forms.decide(id, req.user.userId, 'approve', dto.note);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Post(':id/return')
   @HttpCode(200)
   returnForm(
@@ -130,19 +131,19 @@ export class FormsController {
   }
 
   // ---- requester or coordinators (checked in the service)
-  @Roles(Role.REPORTER, Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.FORMS_OWN, P.GSO_MANAGE)
   @Get(':id')
   one(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     return this.forms.findOne(id, req.user);
   }
 
-  @Roles(Role.REPORTER, Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.FORMS_OWN, P.GSO_MANAGE)
   @Get(':id/pdf')
   async pdf(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     return pdfResponse(await this.forms.pdf(id, req.user));
   }
 
-  @Roles(Role.REPORTER, Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.FORMS_OWN, P.GSO_MANAGE)
   @Post(':id/pdf-link')
   @HttpCode(200)
   pdfLink(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {

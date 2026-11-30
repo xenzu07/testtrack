@@ -12,9 +12,10 @@ import {
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, Permissions } from '../auth/roles.decorator';
 import { SubmitSurveyDto } from './dto/submit-survey.dto';
 import { TechniciansService } from './technicians.service';
+import { P } from '../auth/permissions';
 
 @Controller('technicians')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -36,7 +37,7 @@ export class TechniciansController {
 
   // coordinators/admins: technicians with roles and workload,
   // optionally only those qualified for one trade unit
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get()
   list(
     @Query('tradeUnitId', new ParseUUIDPipe({ optional: true }))
@@ -45,7 +46,7 @@ export class TechniciansController {
     return this.technicians.list(tradeUnitId);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get(':id/survey')
   surveyFor(@Param('id', ParseUUIDPipe) id: string) {
     return this.technicians.surveyFor(id);

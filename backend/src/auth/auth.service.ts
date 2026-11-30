@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoginThrottle } from './login-throttle';
 import { hashPassword, needsRehash, timingSafeDummyHash } from './password';
 import { JwtPayload } from './session';
+import { P, can } from './permissions';
+import { SettingsService } from '../system/settings.service';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +22,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private throttle: LoginThrottle,
+    private settings: SettingsService,
   ) {}
 
   private issueToken(user: { id: string; role: JwtPayload['role']; tokenVersion: number }) {
@@ -50,9 +54,20 @@ export class AuthService {
     if (!user || reason) {
       this.throttle.recordFailure(ip, tried);
       this.logger.warn(`Login failed for "${tried}" from ${ip}: ${reason}`);
+      // only someone who knows the password learns that the account was
+      // deactivated; everyone else gets the generic message
+      if (user && passwordOk && !user.isActive) {
+        throw new UnauthorizedException('Your account has been deactivated. Please contact the Super Admin.');
+      }
       throw new UnauthorizedException('Invalid email or password');
     }
     this.throttle.reset(ip, tried);
+
+    // maintenance mode: only those who can turn it off may sign in
+    const maintenance = await this.settings.maintenance();
+    if (maintenance.enabled && !can(user.role, P.DEV_MAINTENANCE_TOGGLE)) {
+      throw new ServiceUnavailableException(maintenance.message);
+    }
 
     // transparently upgrade hashes made with the older, weaker cost factor
     if (needsRehash(user.passwordHash)) {
@@ -75,6 +90,8 @@ export class AuthService {
         tradeUnitId: user.tradeUnitId,
         // technicians are asked for the skills survey until this is set
         surveyCompletedAt: user.surveyCompletedAt,
+        // a bootstrapped account sets its own password first
+        mustChangePassword: user.mustChangePassword,
       },
     };
   }
@@ -92,6 +109,8 @@ export class AuthService {
         department: true,
         contactNumber: true,
         surveyCompletedAt: true,
+        mustChangePassword: true,
+        isTestAccount: true,
         tradeUnit: { select: { id: true, name: true } },
         technicianRoles: {
           select: { score: true, tradeUnit: { select: { id: true, name: true } } },
@@ -128,6 +147,7 @@ export class AuthService {
       data: {
         passwordHash: await hashPassword(newPassword),
         tokenVersion: { increment: 1 },
+        mustChangePassword: false,
       },
     });
     // other devices stop getting pushes; this one registers again

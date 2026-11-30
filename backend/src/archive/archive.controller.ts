@@ -9,17 +9,17 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Permissions } from '../auth/roles.decorator';
 import { ArchiveService } from './archive.service';
+import { P } from '../auth/permissions';
 
 // coordinators/admins decide what is archived; everyone else only sees the
 // effect (archived items leave their lists)
 @Controller('archive')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.COORDINATOR, Role.ADMIN)
+@Permissions(P.GSO_MANAGE)
 export class ArchiveController {
   constructor(private archive: ArchiveService) {}
 

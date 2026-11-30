@@ -10,9 +10,10 @@ import {
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, Permissions } from '../auth/roles.decorator';
 import { AnalyticsService } from './analytics.service';
 import { OverviewQueryDto, RangeQueryDto } from './dto/analytics-query.dto';
+import { P } from '../auth/permissions';
 
 // Who can see what:
 //   technicians  only their own performance (/analytics/me)
@@ -39,19 +40,19 @@ export class AnalyticsController {
     );
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get('overview')
   overview(@Query() q: OverviewQueryDto) {
     return this.analytics.overview(q);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get('reports')
   reports(@Query() q: OverviewQueryDto) {
     return this.analytics.reportRows(q);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get('technicians/:id')
   technician(
     @Param('id', ParseUUIDPipe) id: string,

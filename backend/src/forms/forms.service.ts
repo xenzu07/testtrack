@@ -16,10 +16,11 @@ import { sniffImage } from '../storage/image-sniff';
 import { SubmitFormDto } from './dto/form.dto';
 import { contentHash, sha256 } from './form-integrity';
 import { buildFormPdf } from './form-pdf';
+import { P, can } from '../auth/permissions';
 
 type SessionUser = { userId: string; role: Role };
 const isStaff = (u: SessionUser) =>
-  u.role === Role.COORDINATOR || u.role === Role.ADMIN;
+  can(u.role, P.GSO_MANAGE);
 
 export const MAX_SIGNATURE_BYTES = 300 * 1024;
 const PDF_LINK_SECONDS = 300;

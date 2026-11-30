@@ -38,7 +38,10 @@
     "db:archive": "prisma db execute --file prisma/sql/008_archive.sql --schema prisma/schema.prisma",
     "db:form-archive": "prisma db execute --file prisma/sql/009_form_archive.sql --schema prisma/schema.prisma",
     "db:personal-archive": "prisma db execute --file prisma/sql/010_personal_archive.sql --schema prisma/schema.prisma",
-    "db:user-details": "prisma db execute --file prisma/sql/011_user_details.sql --schema prisma/schema.prisma"
+    "db:user-details": "prisma db execute --file prisma/sql/011_user_details.sql --schema prisma/schema.prisma",
+    "db:super-admin": "prisma db execute --file prisma/sql/012_super_admin_developer.sql --schema prisma/schema.prisma",
+    "db:super-admin:down": "prisma db execute --file prisma/sql/012_super_admin_developer_down.sql --schema prisma/schema.prisma",
+    "superadmin:create": "ts-node scripts/create-super-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

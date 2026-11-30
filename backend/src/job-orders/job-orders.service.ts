@@ -21,6 +21,7 @@ import { ResumeJobDto } from './dto/resume-job.dto';
 import { VerifyJobDto } from './dto/verify-job.dto';
 import { buildJobOrderPdf } from './job-order-pdf';
 import { MAX_ACTIVE_JOBS } from '../routing/assignment-recommender';
+import { P, can } from '../auth/permissions';
 
 export const jobInclude = {
   tradeUnit: true,
@@ -297,7 +298,7 @@ export class JobOrdersService {
     });
     if (!job) throw new NotFoundException('Job order not found');
 
-    const isStaff = user.role === Role.COORDINATOR || user.role === Role.ADMIN;
+    const isStaff = can(user.role, P.GSO_MANAGE);
     const isOwnTechnician =
       user.role === Role.TECHNICIAN && job.technicianId === user.userId;
     const isOwnReporter =
@@ -788,7 +789,7 @@ export class JobOrdersService {
     });
     if (!job) throw new NotFoundException('Job order not found');
 
-    const isStaff = user.role === Role.COORDINATOR || user.role === Role.ADMIN;
+    const isStaff = can(user.role, P.GSO_MANAGE);
     if (!isStaff && job.technicianId !== user.userId) {
       throw new ForbiddenException('This job is not assigned to you');
     }
@@ -898,7 +899,7 @@ export class JobOrdersService {
     });
     if (!job) throw new NotFoundException('Job order not found');
 
-    const isStaff = user.role === Role.COORDINATOR || user.role === Role.ADMIN;
+    const isStaff = can(user.role, P.GSO_MANAGE);
     if (!isStaff && job.technicianId !== user.userId) {
       throw new ForbiddenException('This job is not assigned to you');
     }

@@ -10,13 +10,13 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Permissions } from '../auth/roles.decorator';
 import { PriorityService } from '../priority/priority.service';
 import { ReviewPriorityDto } from './dto/review.dto';
 import { RoutingService } from './routing.service';
+import { P } from '../auth/permissions';
 
 // Coordinator tools for Phase 5: the routing queue, technician
 // recommendations and priority review/override.
@@ -24,7 +24,7 @@ import { RoutingService } from './routing.service';
 // never clash with the existing report routes.
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.COORDINATOR, Role.ADMIN)
+@Permissions(P.GSO_MANAGE)
 export class RoutingController {
   constructor(
     private routing: RoutingService,

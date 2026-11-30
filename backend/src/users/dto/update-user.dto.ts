@@ -29,4 +29,11 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  // the acting user's own password, for sensitive changes (deactivating an
+  // account; creating, making or demoting a Super Admin)
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  currentPassword?: string;
 }

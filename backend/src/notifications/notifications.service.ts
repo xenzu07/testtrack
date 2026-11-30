@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PushPlatform, Role } from '@prisma/client';
+import { PushPlatform } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { PushService } from './push.service';
@@ -11,6 +11,7 @@ import {
   dedupeKey,
   messagesFor,
 } from './notification-rules';
+import { P, rolesWith } from '../auth/permissions';
 
 // a person may be told about their own action only as a confirmation
 const SELF_CONFIRMATIONS = new Set<NotificationKind>(['report.received', 'job.answer', 'form.status']);
@@ -139,7 +140,7 @@ export class NotificationsService {
   private async coordinatorIds() {
     return (
       await this.prisma.user.findMany({
-        where: { role: { in: [Role.COORDINATOR, Role.ADMIN] }, isActive: true },
+        where: { role: { in: rolesWith(P.GSO_MANAGE) }, isActive: true },
         select: { id: true },
       })
     ).map((u) => u.id);

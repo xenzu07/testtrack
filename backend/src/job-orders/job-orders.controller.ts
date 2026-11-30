@@ -18,7 +18,7 @@ import {
 import { Role, Status } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Roles, Permissions } from '../auth/roles.decorator';
 import { photoUpload } from '../common/photo-upload';
 import { SignPhotoUrlsInterceptor } from '../storage/sign-photo-urls.interceptor';
 import { JobOrdersService } from './job-orders.service';
@@ -30,6 +30,7 @@ import { ReportDelayDto } from './dto/report-delay.dto';
 import { ResumeJobDto } from './dto/resume-job.dto';
 import { VerifyJobDto } from './dto/verify-job.dto';
 import { DeclineJobDto } from './dto/decline-job.dto';
+import { P } from '../auth/permissions';
 
 @Controller('job-orders')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -37,14 +38,14 @@ import { DeclineJobDto } from './dto/decline-job.dto';
 export class JobOrdersController {
   constructor(private jobs: JobOrdersService) {}
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Post()
   create(@Req() req: any, @Body() dto: CreateJobOrderDto) {
     return this.jobs.create(req.user.userId, dto);
   }
 
   // technicians for the dashboard's "assign technician" dropdown
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get('technicians')
   technicians(
     @Query('tradeUnitId', new ParseUUIDPipe({ optional: true }))
@@ -59,7 +60,7 @@ export class JobOrdersController {
     return this.jobs.findAssigned(req.user.userId);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Get()
   list(
     @Query('status', new ParseEnumPipe(Status, { optional: true }))
@@ -74,7 +75,7 @@ export class JobOrdersController {
     return this.jobs.findOne(id, req.user);
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Patch(':id/verify')
   verify(
     @Param('id', ParseUUIDPipe) id: string,
@@ -94,7 +95,7 @@ export class JobOrdersController {
     });
   }
 
-  @Roles(Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.GSO_MANAGE)
   @Patch(':id/technician')
   assignTechnician(
     @Param('id', ParseUUIDPipe) id: string,
@@ -149,7 +150,7 @@ export class JobOrdersController {
     return this.jobs.addProgress(id, req.user.userId, dto, file);
   }
 
-  @Roles(Role.TECHNICIAN, Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.JOBS_WORK, P.GSO_MANAGE)
   @Post(':id/delay')
   reportDelay(
     @Param('id', ParseUUIDPipe) id: string,
@@ -159,7 +160,7 @@ export class JobOrdersController {
     return this.jobs.reportDelay(id, req.user, dto);
   }
 
-  @Roles(Role.TECHNICIAN, Role.COORDINATOR, Role.ADMIN)
+  @Permissions(P.JOBS_WORK, P.GSO_MANAGE)
   @Post(':id/resume')
   resume(
     @Param('id', ParseUUIDPipe) id: string,
