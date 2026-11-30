@@ -11,11 +11,16 @@ import { api, setUnauthorizedHandler, TOKEN_KEY, USER_KEY } from './api';
 import type { Role } from './types';
 import { closeSocket } from './socket';
 import { unsubscribeBrowser } from './notifications';
+import { DASHBOARD_ROLES } from './access';
 
 export interface AuthUser {
   id: string;
   fullName: string;
   role: Role;
+  // from the server: what this role may do (see access.ts)
+  permissions: string[];
+  // a new Super Admin or Developer sets their own password first
+  mustChangePassword?: boolean;
 }
 
 interface AuthContextValue {
@@ -25,6 +30,8 @@ interface AuthContextValue {
   // after a password change the server issues a new token for this browser
   replaceToken: (token: string) => void;
   logoutEverywhere: () => Promise<void>;
+  // after the forced password change
+  passwordChanged: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,12 +71,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     const { accessToken, user: u } = res.data;
     // the backend enforces roles too; this just gives a clear message
-    if (u.role !== 'COORDINATOR' && u.role !== 'ADMIN') {
+    if (!DASHBOARD_ROLES.includes(u.role)) {
       throw new Error(
-        'This dashboard is for coordinators and administrators. Please use the mobile app.',
+        'This dashboard is for the GSO, administrators and developers. Please use the mobile app.',
       );
     }
-    const safeUser: AuthUser = { id: u.id, fullName: u.fullName, role: u.role };
+    const safeUser: AuthUser = {
+      id: u.id,
+      fullName: u.fullName,
+      role: u.role,
+      permissions: u.permissions ?? [],
+      mustChangePassword: u.mustChangePassword,
+    };
     sessionStorage.setItem(TOKEN_KEY, accessToken);
     sessionStorage.setItem(USER_KEY, JSON.stringify(safeUser));
     setUser(safeUser);
@@ -81,14 +94,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event('facilitrack:session-renewed'));
   }, []);
 
+  // a session saved before permissions existed (or after a role change)
+  // picks up the current role and permissions from the server
+  useEffect(() => {
+    if (!user) return;
+    let gone = false;
+    api
+      .get<{ role: Role; fullName: string; permissions: string[]; mustChangePassword?: boolean }>('/auth/me')
+      .then((r) => {
+        if (gone) return;
+        setUser((u) => {
+          if (!u) return u;
+          const next = { ...u, role: r.data.role, fullName: r.data.fullName, permissions: r.data.permissions, mustChangePassword: r.data.mustChangePassword };
+          sessionStorage.setItem(USER_KEY, JSON.stringify(next));
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+    // once per signed-in user
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const passwordChanged = useCallback(() => {
+    setUser((u) => {
+      if (!u) return u;
+      const next = { ...u, mustChangePassword: false };
+      sessionStorage.setItem(USER_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const logoutEverywhere = useCallback(async () => {
     await api.post('/auth/logout-all');
     logout();
   }, [logout]);
 
   const value = useMemo(
-    () => ({ user, login, logout, replaceToken, logoutEverywhere }),
-    [user, login, logout, replaceToken, logoutEverywhere],
+    () => ({ user, login, logout, replaceToken, logoutEverywhere, passwordChanged }),
+    [user, login, logout, replaceToken, logoutEverywhere, passwordChanged],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoginThrottle } from './login-throttle';
 import { hashPassword, needsRehash, timingSafeDummyHash } from './password';
 import { JwtPayload } from './session';
-import { P, can } from './permissions';
+import { P, ROLE_PERMISSIONS, can } from './permissions';
 import { SettingsService } from '../system/settings.service';
 
 @Injectable()
@@ -92,6 +92,8 @@ export class AuthService {
         surveyCompletedAt: user.surveyCompletedAt,
         // a bootstrapped account sets its own password first
         mustChangePassword: user.mustChangePassword,
+        // what this role may do, so the dashboard shows the right pages
+        permissions: ROLE_PERMISSIONS[user.role],
       },
     };
   }
@@ -119,7 +121,7 @@ export class AuthService {
       },
     });
     if (!user) throw new UnauthorizedException();
-    return { userId: user.id, ...user };
+    return { userId: user.id, ...user, permissions: ROLE_PERMISSIONS[user.role] };
   }
 
   /** A user's own department and contact number (validated by the DTO). */

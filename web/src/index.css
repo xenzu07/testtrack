@@ -1479,3 +1479,27 @@ td .see-all { margin: -6px -10px; }
 .pw-eye:focus-visible { outline: 2px solid var(--focus); }
 .pw-eye svg { width: 19px; height: 19px; }
 .login-card > .login-help { text-align: center; margin: 24px 0 0; font-size: 13px; }
+
+/* ---------- roles: admin and developer pages ---------- */
+.btn-danger { background: var(--red); color: #fff; border-color: transparent; }
+.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--red) 85%, #000); }
+.flag-muted { background: var(--hover); color: var(--muted); }
+.mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 12.5px; }
+.inline-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+/* environment banner for Developers, and the maintenance notice */
+.env-banner { border-radius: 12px; padding: 8px 14px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.4px; }
+.env-banner span { font-weight: 500; letter-spacing: 0; }
+.env-production { background: var(--red-soft); color: var(--red); }
+.env-staging { background: var(--amber-soft); color: var(--amber); }
+.env-development { background: var(--accent-soft); color: var(--accent); }
+.env-maintenance { background: var(--amber-soft); color: var(--amber); font-weight: 600; letter-spacing: 0; }
+/* API docs */
+.method { display: inline-block; min-width: 56px; text-align: center; border-radius: 6px; padding: 2px 6px; font-size: 11.5px; font-weight: 700; background: var(--hover); color: var(--text-2); }
+.method-GET { background: var(--blue-soft); color: var(--blue); }
+.method-POST { background: var(--accent-soft); color: var(--accent); }
+.method-PATCH, .method-PUT { background: var(--amber-soft); color: var(--amber); }
+.method-DELETE { background: var(--red-soft); color: var(--red); }
+/* roles and permissions */
+.perm-table td, .perm-table th { vertical-align: top; }
+.perm-table th.center, .perm-table td.center { text-align: center; width: 92px; }
+.perm-yes { color: var(--accent); font-weight: 800; }

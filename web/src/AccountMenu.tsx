@@ -4,7 +4,7 @@ import { api, errorMessage } from './api';
 import { useAuth } from './auth';
 import { useTheme } from './theme';
 
-const roleLabel = (r: string) => r.charAt(0) + r.slice(1).toLowerCase();
+import { ROLE_LABEL } from './access';
 
 // name + role in the top bar; opens change password / sign out actions
 export default function AccountMenu() {
@@ -54,7 +54,7 @@ export default function AccountMenu() {
         </span>
         <span className="account-text">
           <span className="account-name">{user.fullName}</span>
-          <span className="account-role">{roleLabel(user.role)}</span>
+          <span className="account-role">{ROLE_LABEL[user.role] ?? user.role}</span>
         </span>
         <svg className="account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m7 15 5-5 5 5" />
@@ -83,8 +83,9 @@ export default function AccountMenu() {
   );
 }
 
-function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
-  const { replaceToken } = useAuth();
+/** Change password; `required` = the first sign-in of a new Super Admin or Developer (cannot be skipped). */
+export function ChangePasswordDialog({ onClose, required = false }: { onClose: () => void; required?: boolean }) {
+  const { replaceToken, passwordChanged, logout } = useAuth();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -114,6 +115,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
         newPassword: next,
       });
       replaceToken(res.data.accessToken);
+      passwordChanged();
       setDone(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -122,9 +124,12 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" onMouseDown={(e) => !required && e.target === e.currentTarget && onClose()}>
       <div className="modal card" role="dialog" aria-modal="true" aria-labelledby="cp-title">
-        <h2 id="cp-title">Change password</h2>
+        <h2 id="cp-title">{required ? 'Choose your password' : 'Change password'}</h2>
+        {required && !done && (
+          <p className="muted">Your account was set up with a temporary password. Choose your own before you continue.</p>
+        )}
         {done ? (
           <>
             <p className="notice">
@@ -176,8 +181,8 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
               >
                 {busy ? 'Saving...' : 'Change password'}
               </button>
-              <button className="btn btn-ghost" type="button" onClick={onClose} disabled={busy}>
-                Cancel
+              <button className="btn btn-ghost" type="button" onClick={required ? logout : onClose} disabled={busy}>
+                {required ? 'Sign out' : 'Cancel'}
               </button>
             </div>
           </form>

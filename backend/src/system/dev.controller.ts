@@ -23,11 +23,11 @@ export class DevController {
     return this.dev.health();
   }
 
-  // for the environment banner
+  // for the environment and maintenance banners
   @Get('environment')
-  @Permissions(P.DEV_HEALTH_VIEW, P.DEV_API_DOCS_VIEW)
-  environment() {
-    return { environment: appEnv() };
+  @Permissions(P.DEV_HEALTH_VIEW, P.DEV_API_DOCS_VIEW, P.DEV_MAINTENANCE_TOGGLE)
+  async environment() {
+    return { environment: appEnv(), maintenance: await this.settings.maintenance() };
   }
 
   @Get('routes')

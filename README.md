@@ -77,7 +77,19 @@ Every status change is written to the `StatusLog` table, so each report has a co
 | `REPORTER` | Mobile app | Report problems with a photo, sign Job Order Forms, follow and rate repairs, keep their department and contact number |
 | `TECHNICIAN` | Mobile app | Answer job offers, work jobs (progress, delays, finishing photo), see their history and stats, take the skills survey |
 | `COORDINATOR` | Web dashboard | Triage reports and forms, review priorities, create and assign job orders, verify work, analytics, archive |
-| `ADMIN` | Web dashboard | Everything a coordinator can, plus user accounts |
+| `ADMIN` (Campus Admin) | Web dashboard | Everything a coordinator can; looks accounts up (read-only) |
+| `SUPER_ADMIN` | Web dashboard | Everything a Campus Admin can, plus account management, roles & permissions, system settings, the full audit log, maintenance mode and feature flags |
+| `DEVELOPER` | Web dashboard | Technical tools only: health, API docs, technical logs, feature flags, maintenance mode, test accounts (not in production); sees a masked account list |
+
+Access is checked with permission keys, not role names: `backend/src/auth/permissions.ts` is the one table of what each role may do (shown on the dashboard under **Roles & permissions**). Safety rules, all enforced by the server:
+
+- a Super Admin cannot deactivate themselves or change their own role, and the last active Super Admin cannot be deactivated or demoted;
+- only a Super Admin creates or changes Super Admin and Developer accounts;
+- deactivating an account, and making or demoting a Super Admin, ask for the acting user's password again;
+- a role change, deactivation or password reset signs the user out everywhere; deactivated users see "Your account has been deactivated. Please contact the Super Admin.";
+- every account action, developer action and refused attempt is written to the append-only audit log.
+
+**First Super Admin:** run `npm run superadmin:create` in `backend` with `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` set (or answer its prompts). No credentials are kept in the code, and the new account must choose its own password at first sign-in. `-- --promote` turns an existing account into the Super Admin instead.
 
 Students, faculty, and staff are all `REPORTER` accounts, distinguished by the `userType` field.
 
@@ -187,6 +199,8 @@ Fill in `backend/.env` (every variable is explained in `.env.example`):
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Browser push (optional) |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | Phone push (optional) |
 | `ARCHIVE_AFTER_DAYS`, `FORM_ARCHIVE_AFTER_DAYS`, `MOBILE_ARCHIVE_AFTER_DAYS` | Automatic archive (default 7 days each; 0 turns it off) |
+| `APP_ENV` | `production`, `staging` or `development` (default: production when `NODE_ENV=production`). Test-account tools are off in production |
+| `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_NAME` | Only for `npm run superadmin:create` (optional `DEVELOPER_*` outside production) |
 
 > **Never commit `.env`.** It is listed in `.gitignore`. If you ever see it in `git status`, stop and tell the team.
 
@@ -365,7 +379,9 @@ Base URL: `http://localhost:3000` locally, `https://facilitrack-api.onrender.com
 | Analytics | `GET /analytics/overview`, `GET /analytics/reports`, `GET /analytics/technicians/:id`, `GET /analytics/me` |
 | Archive | `GET /archive`, `POST /archive/closed`, `POST` / `DELETE /archive/reports/:id`, `POST /archive/forms/accepted`, `POST` / `DELETE /archive/forms/:id`, `POST` / `DELETE /me/archive/reports[/:id]`, `POST` / `DELETE /me/archive/jobs[/:id]` |
 | Notifications | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/:id/read`, `POST /notifications/read-all`, `GET /notifications/push-config`, `POST` / `DELETE /notifications/devices` |
-| Users (admin) | `GET /users`, `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/password` |
+| Users | `GET /users` (Super Admin, Campus Admin read-only, Developer masked), `POST /users`, `PATCH /users/:id`, `PATCH /users/:id/password`, `POST /users/:id/revoke-sessions` (Super Admin) |
+| Administration | `GET /audit` (filters: `action`, `actor`, `from`, `to`, `before`), `GET` / `PATCH /settings`, `GET /settings/roles` |
+| Developer tools | `GET /dev/health`, `GET /dev/environment`, `GET /dev/routes`, `GET` / `POST /dev/feature-flags`, `PATCH /dev/feature-flags/:key`, `GET` / `PATCH /dev/maintenance`, `GET` / `POST /dev/test-accounts`, `PATCH` / `DELETE /dev/test-accounts/:id` |
 
 ### Common responses
 

@@ -33,6 +33,8 @@ care, and run `reports:clear` or `scenarios` only when you mean to.
 | `npm test` | Unit and scenario tests (Jest) |
 | `npm run lint` | oxlint, type-aware |
 | `npm run seed` | Trade units, categories, locations and test accounts |
+| `npm run superadmin:create [-- --promote]` | Create the first Super Admin from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` (or prompts) |
+| `npm run db:super-admin` / `db:super-admin:down` | Apply or roll back the Super Admin and Developer schema change |
 | `npm run categories:update [-- --confirm]` | Sync report categories with `src/reports/category-catalog.ts` |
 | `npx ts-node prisma/sync-locations.ts [--apply]` | Sync campus locations with `prisma/locations-data.ts` |
 | `npm run reports:clear [-- --confirm]` | Delete every report and everything tied to it (cannot be undone) |
@@ -43,7 +45,8 @@ care, and run `reports:clear` or `scenarios` only when you mean to.
 
 | Folder | Contents |
 |---|---|
-| `src/auth`, `src/users` | Sign-in, sessions, roles, accounts, reporter details |
+| `src/auth`, `src/users` | Sign-in, sessions, permissions (`permissions.ts`), accounts, reporter details |
+| `src/audit`, `src/system` | Audit log, system settings, maintenance mode, developer tools |
 | `src/reports` | Reports, photos, categories, the one-report-per-problem check |
 | `src/forms` | Job Order Forms, signatures, PDFs |
 | `src/job-orders` | Job orders, offers, progress, delays, verification |

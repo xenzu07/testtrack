@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { errorMessage } from '../api';
 import { ThemeToggle } from '../theme';
+import { homePath } from '../access';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -14,7 +15,7 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (user) return <Navigate to="/overview" replace />;
+  if (user) return <Navigate to={homePath(user)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -22,7 +23,8 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email.trim(), password);
-      navigate('/overview', { replace: true });
+      // the start page follows the role (see Home in App.tsx)
+      navigate('/', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     }

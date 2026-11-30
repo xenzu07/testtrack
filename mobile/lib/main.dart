@@ -71,9 +71,10 @@ class Gate extends StatelessWidget {
             ? const SkillsSurveyScreen(required: true)
             : NotificationsScope(key: ValueKey(user.id), child: const TechShell());
       default:
+        // coordinators, Campus Admins, Super Admins and Developers
         return const PlaceholderHome(
-          title: 'Administration',
-          message: 'Coordinators and administrators use the web dashboard.',
+          title: 'Use the web dashboard',
+          message: 'The GSO, administrators and developers work on the FaciliTrack web dashboard.',
         );
     }
   }

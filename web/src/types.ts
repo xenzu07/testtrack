@@ -1,4 +1,4 @@
-export type Role = 'REPORTER' | 'TECHNICIAN' | 'COORDINATOR' | 'ADMIN';
+export type Role = 'REPORTER' | 'TECHNICIAN' | 'COORDINATOR' | 'ADMIN' | 'SUPER_ADMIN' | 'DEVELOPER';
 export type Status =
   | 'SUBMITTED'
   | 'UNDER_REVIEW'
@@ -338,6 +338,8 @@ export interface ManagedUser {
   role: Role;
   userType: string | null;
   isActive: boolean;
+  isTestAccount: boolean;
+  mustChangePassword: boolean;
   tradeUnit: TradeUnit | null;
 }
 /* ---------------------------------------------------------------- analytics */
