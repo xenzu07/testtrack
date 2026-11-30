@@ -158,7 +158,6 @@ class _Row extends StatelessWidget {
         onLongPress: unread
             ? () {
                 context.read<NotificationsController>().markRead(n);
-                v2Snack(context, 'Marked as read.');
               }
             : null,
         child: Padding(

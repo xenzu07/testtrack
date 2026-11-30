@@ -2070,18 +2070,16 @@ bool matchesSearch(Map item, String query) {
 
 /// A short message at the bottom. Only the newest shows, it closes by itself,
 /// and on tablets it is no wider than the page content.
-void v2Snack(BuildContext context, String message, {SnackBarAction? action}) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.clearSnackBars();
-  final wide = MediaQuery.sizeOf(context).width > 600;
-  messenger.showSnackBar(SnackBar(
-    behavior: SnackBarBehavior.floating,
-    width: wide ? contentMaxWidth - 32 : null,
-    duration: const Duration(seconds: 4),
-    persist: false,
-    action: action,
-    content: Text(message),
-  ));
+/// Something went wrong: a short dialog (the app shows no bottom toasts;
+/// successes speak for themselves and updates come as notifications).
+void v2Error(BuildContext context, String message) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      content: Text(message, style: v2Text(color: ctx.v.tx, height: 1.45)),
+      actions: [V2Button('OK', kind: BtnKind.pri, onPressed: () => Navigator.pop(ctx))],
+    ),
+  );
 }
 
 /// The text size at which every one of [labels] fits a [cell] wide column:

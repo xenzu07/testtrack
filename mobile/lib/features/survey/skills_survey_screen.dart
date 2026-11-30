@@ -91,7 +91,7 @@ class _SkillsSurveyScreenState extends State<SkillsSurveyScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => submitting = false);
-      v2Snack(context, errorMessage(e));
+      v2Error(context, errorMessage(e));
     }
   }
 

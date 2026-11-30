@@ -39,10 +39,6 @@ class _TechShellState extends State<TechShell> {
     load();
     _sub = Realtime.instance.events.listen((e) {
       if (!mounted) return;
-      final me = context.read<AuthProvider>().user?.id;
-      if (e['technicianId'] == me && e['kind'] == 'assignment.withdrawn') {
-        v2Snack(context, e['message'] as String? ?? 'A job was given to someone else.');
-      }
       load(silent: true);
     });
   }

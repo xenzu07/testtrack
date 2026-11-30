@@ -56,7 +56,7 @@ class _TechProfileTabState extends State<TechProfileTab> {
     try {
       await context.read<AuthProvider>().logoutEverywhere();
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
     }
   }
 

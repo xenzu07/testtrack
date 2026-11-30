@@ -268,9 +268,8 @@ Future<void> archiveAllListed(
   if (ok != true || !context.mounted) return;
   try {
     await ApiClient.instance.dio.post(path, data: {'ids': ids});
-    if (context.mounted) v2Snack(context, 'Archived. Find them under your archive.');
     await reload();
   } catch (e) {
-    if (context.mounted) v2Snack(context, errorMessage(e));
+    if (context.mounted) v2Error(context, errorMessage(e));
   }
 }

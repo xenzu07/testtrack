@@ -171,7 +171,6 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       setState(() => similar = found ? '${res.data['message']}' : null);
       if (found) {
         FocusScope.of(context).unfocus();
-        v2Snack(context, similar!);
         reveal(catKey);
       }
       return found;
@@ -243,7 +242,6 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         guideWhere();
       case 1:
         if (similar != null) {
-          v2Snack(context, similar!);
           reveal(catKey);
         } else if (categoryId == null) {
           reveal(catKey);
@@ -324,7 +322,6 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     form.work.text = desc.text.trim();
     setState(() => form.tried = true);
     if (!form.ok) {
-      v2Snack(context, 'Please complete the highlighted parts.');
       return;
     }
     setState(() => sending = true);
@@ -346,7 +343,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => sending = false);
-      v2Snack(context, errorMessage(e));
+      v2Error(context, errorMessage(e));
       // refused as a repeat (sent by someone else meanwhile): back to the
       // problem, with the message there
       if (e is DioException && e.response?.statusCode == 409) {

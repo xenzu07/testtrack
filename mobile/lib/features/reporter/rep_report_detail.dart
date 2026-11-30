@@ -177,7 +177,7 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
                   } catch (e) {
                     if (!ctx.mounted) return;
                     setSheet(() => sending = false);
-                    v2Snack(ctx, errorMessage(e));
+                    v2Error(ctx, errorMessage(e));
                   }
                 },
         ),
@@ -188,7 +188,6 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       ];
     }, onDispose: comment.dispose);
     if (sent == true && mounted) {
-      v2Snack(context, 'Thanks for rating the repair.');
       load(silent: true);
     }
   }
@@ -255,10 +254,9 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         await ApiClient.instance.dio.delete(path);
       }
       if (!mounted) return;
-      v2Snack(context, archive ? 'Archived. Find it under Archived reports.' : 'Back in My Reports.');
       await load(silent: true);
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
     }
   }
 

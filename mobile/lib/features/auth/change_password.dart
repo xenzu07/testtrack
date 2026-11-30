@@ -3,7 +3,6 @@ import '../../core/theme.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import 'auth_provider.dart';
-import '../tech/v2.dart' show v2Snack;
 
 class ChangePasswordDialog extends StatefulWidget {
   const ChangePasswordDialog({super.key});
@@ -61,7 +60,6 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
           .replaceToken(res.data['accessToken'] as String);
       if (!mounted) return;
       Navigator.pop(context);
-      v2Snack(context, 'Password changed. Other devices have been signed out.');
     } catch (e) {
       if (mounted) {
         setState(() {

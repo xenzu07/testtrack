@@ -124,7 +124,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
 
   /* ------------------------------------------------------------ actions */
 
-  Future<bool> _run(Future<Response> Function() call, String done) async {
+  Future<bool> _run(Future<Response> Function() call) async {
     setState(() => busy = true);
     try {
       final res = await call();
@@ -133,10 +133,9 @@ class _TechJobScreenState extends State<TechJobScreen> {
       } else {
         await load(silent: true);
       }
-      if (mounted) v2Snack(context, done);
       return true;
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
       return false;
     } finally {
       if (mounted) setState(() => busy = false);
@@ -158,21 +157,20 @@ class _TechJobScreenState extends State<TechJobScreen> {
 
   String get _path => '/job-orders/${widget.jobId}';
 
-  Future<void> accept() => _run(() => ApiClient.instance.dio.post('$_path/accept'), "Job accepted. It's in My jobs.");
+  Future<void> accept() => _run(() => ApiClient.instance.dio.post('$_path/accept'));
 
   Future<void> startWork() {
     final text = note.text.trim();
     return _run(
       () => ApiClient.instance.dio.patch('$_path/status',
           data: _form({'status': 'IN_PROGRESS', if (text.isNotEmpty) 'remarks': text}, null, null)),
-      'Work started.',
     ).then((ok) {
       if (ok) note.clear();
     });
   }
 
   Future<void> resume() =>
-      _run(() => ApiClient.instance.dio.post('$_path/resume', data: <String, dynamic>{}), 'Work resumed.');
+      _run(() => ApiClient.instance.dio.post('$_path/resume', data: <String, dynamic>{}));
 
   /* -------------------------------------------------------------- sheets */
 
@@ -225,7 +223,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
                   } catch (e) {
                     if (!ctx.mounted) return;
                     setSheet(() => sending = false);
-                    v2Snack(ctx, errorMessage(e));
+                    v2Error(ctx, errorMessage(e));
                   }
                 },
         ),
@@ -236,7 +234,6 @@ class _TechJobScreenState extends State<TechJobScreen> {
       ];
     }, onDispose: reason.dispose);
     if (declined == true && mounted) {
-      v2Snack(context, 'Job declined. The GSO has been told.');
       Navigator.pop(context, true);
     }
   }
@@ -291,7 +288,6 @@ class _TechJobScreenState extends State<TechJobScreen> {
                   final sent = await _run(
                     () => ApiClient.instance.dio
                         .post('$_path/progress', data: _form({'remarks': text.text.trim()}, photo, bytes)),
-                    'Update posted.',
                   );
                   if (!ctx.mounted) return;
                   if (sent) {
@@ -354,7 +350,6 @@ class _TechJobScreenState extends State<TechJobScreen> {
                         'revisedTargetDate':
                             '${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}',
                     }),
-                    'Job paused. The reporter has been told.',
                   );
                   if (!ctx.mounted) return;
                   if (sent) {
@@ -427,7 +422,6 @@ class _TechJobScreenState extends State<TechJobScreen> {
                   final sent = await _run(
                     () => ApiClient.instance.dio.patch('$_path/status',
                         data: _form({'status': 'COMPLETED', if (remarks.isNotEmpty) 'remarks': remarks}, photo, bytes)),
-                    'Marked as done. The GSO will check the work.',
                   );
                   if (!ctx.mounted) return;
                   if (sent) {
@@ -588,10 +582,9 @@ class _TechJobScreenState extends State<TechJobScreen> {
         await ApiClient.instance.dio.delete(path);
       }
       if (!mounted) return;
-      v2Snack(context, archive ? 'Archived. Find it under Archived jobs.' : 'Back in History.');
       await load(silent: true);
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
     }
   }
 

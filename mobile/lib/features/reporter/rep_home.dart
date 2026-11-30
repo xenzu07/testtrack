@@ -483,7 +483,7 @@ class _ProfileTab extends StatelessWidget {
     try {
       await context.read<AuthProvider>().logoutEverywhere();
     } catch (e) {
-      if (context.mounted) v2Snack(context, errorMessage(e));
+      if (context.mounted) v2Error(context, errorMessage(e));
     }
   }
 

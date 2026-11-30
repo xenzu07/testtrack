@@ -227,19 +227,17 @@ class _RepFormScreenState extends State<RepFormScreen> {
   Future<void> send() async {
     setState(() => d.tried = true);
     if (!d.ok) {
-      v2Snack(context, 'Please complete the highlighted parts.');
       return;
     }
     setState(() => sending = true);
     try {
-      final no = await d.send(widget.reportId);
+      await d.send(widget.reportId);
       if (!mounted) return;
-      v2Snack(context, 'Job Order Form $no sent to the GSO.');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => sending = false);
-      v2Snack(context, errorMessage(e));
+      v2Error(context, errorMessage(e));
     }
   }
 
@@ -376,9 +374,9 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
       final res = await ApiClient.instance.dio.post('/job-order-forms/${widget.formId}/pdf-link');
       final ok = await openInChosenBrowser(Uri.parse('${AppConfig.baseUrl}${res.data['path']}'),
           title: 'Open the PDF with');
-      if (!ok && mounted) v2Snack(context, 'No browser could open the PDF on this phone.');
+      if (!ok && mounted) v2Error(context, 'No browser could open the PDF on this phone.');
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
     }
     if (mounted) setState(() => opening = false);
   }

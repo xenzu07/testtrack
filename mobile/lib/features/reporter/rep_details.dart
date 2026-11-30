@@ -80,11 +80,10 @@ class _RepDetailsScreenState extends State<RepDetailsScreen> {
       await context.read<AuthProvider>().refreshProfile();
       if (!mounted) return;
       if (!widget.first) {
-        v2Snack(context, 'Your details are saved.');
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) v2Snack(context, errorMessage(e));
+      if (mounted) v2Error(context, errorMessage(e));
     }
     if (mounted) setState(() => saving = false);
   }
