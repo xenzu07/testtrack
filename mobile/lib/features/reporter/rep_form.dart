@@ -11,15 +11,12 @@ import '../tech/v2.dart';
 import '../../core/open_external.dart';
 import 'rep_common.dart';
 
-const scheduleChoices = ['Any time', 'Mornings', 'Afternoons', 'Weekends'];
-
 /// What the reporter fills in on the Job Order Form.
 class FormDraft {
   final department = TextEditingController();
   final contact = TextEditingController();
   final work = TextEditingController();
   final signature = SignatureController();
-  String? schedule;
   String notes = '';
   bool certified = false;
   bool tried = false;
@@ -46,7 +43,6 @@ class FormDraft {
           'department': department.text.trim(),
           'contactNumber': contact.text.replaceAll(RegExp(r'[\s-]'), ''),
           'workRequested': work.text.trim(),
-          if (schedule != null) 'preferredSchedule': schedule,
           'notes': notes,
           'certified': 'true',
           'signature': MultipartFile.fromBytes(png,
@@ -56,7 +52,7 @@ class FormDraft {
   }
 }
 
-/// Department, contact, best time, signature and the certify box, as in the
+/// Department, contact, signature and the certify box, as in the
 /// design. [showWork] adds the work description when it can't be taken from
 /// the report as is.
 class FormFields extends StatelessWidget {
@@ -220,8 +216,6 @@ class _RepFormScreenState extends State<RepFormScreen> {
       d.contact.text = me?.contactNumber ?? existing?['contactNumber'] ?? remembered?['contactNumber'] ?? '';
       askDetails = !(d.departmentOk && d.contactOk);
       d.work.text = existing?['workRequested'] ?? p['report']['description'] ?? '';
-      final sched = existing?['preferredSchedule'] as String?;
-      d.schedule = scheduleChoices.contains(sched) ? sched : null;
       d.notes = existing?['notes'] ?? '';
       data = p;
     } catch (e) {
@@ -455,7 +449,6 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
           FactLine(V2Icons.pin, '${f['locationText']}'),
           FactLine(V2Icons.user, '${f['department']}'),
           FactLine(V2Icons.doc, 'Contact ${f['contactNumber']}'),
-          FactLine(V2Icons.calendar, 'Best time: ${f['preferredSchedule'] ?? 'Any time'}'),
         ]),
       ),
       MCard(

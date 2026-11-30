@@ -210,7 +210,7 @@ export class FormsService {
           locationText: this.locationText(report.location),
           categoryName: report.category.name,
           urgency: report.urgency,
-          preferredSchedule: dto.preferredSchedule ?? null,
+          preferredSchedule: null, // no longer asked (kept in the signed content for older forms)
           notes: dto.notes ?? null,
           certified: dto.certified,
           signedAt,

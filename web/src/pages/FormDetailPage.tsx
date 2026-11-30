@@ -121,8 +121,6 @@ export default function FormDetailPage() {
               <dd>
                 <UrgencyAsPriority urgency={form.urgency} long />
               </dd>
-              <dt>Preferred schedule</dt>
-              <dd>{form.preferredSchedule ?? 'Any time'}</dd>
               <dt>Description</dt>
               <dd>{form.workRequested}</dd>
               {form.notes && (

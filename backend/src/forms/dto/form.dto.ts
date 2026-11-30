@@ -46,12 +46,6 @@ export class SubmitFormDto {
   @IsOptional()
   @Transform(emptyToUndefined)
   @IsString()
-  @MaxLength(200)
-  preferredSchedule?: string;
-
-  @IsOptional()
-  @Transform(emptyToUndefined)
-  @IsString()
   @MaxLength(1000)
   notes?: string;
 

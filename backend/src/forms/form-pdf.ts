@@ -146,7 +146,6 @@ export function buildFormPdf(
     row('Location', f.locationText);
     // the system-set level at the time of signing (urgency = priority)
     row('Priority', titleCase(f.urgency));
-    row('Preferred schedule', f.preferredSchedule ?? 'Any time');
     row('Description', f.workRequested);
     if (f.notes) row('Additional notes', f.notes);
 

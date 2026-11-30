@@ -457,8 +457,6 @@ function AcceptRequestStage({ report, onDone }: { report: Report; onDone: () => 
           <dd>{form.contactNumber}</dd>
           <dt>Work requested</dt>
           <dd>{form.workRequested}</dd>
-          <dt>Best time</dt>
-          <dd>{form.preferredSchedule ?? 'Any time'}</dd>
         </dl>
       )}
       <p className="muted small" style={{ margin: '8px 0 0' }}>
