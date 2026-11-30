@@ -219,10 +219,10 @@ class _LoginScreenState extends State<LoginScreen> {
               Positioned(
                 top: 8,
                 right: 12,
-                // the theme: a moon in dark mode (tap for light), a sun in light mode
-                child: V2IconButton(context.watch<ThemeController>().isDark ? V2Icons.moon : V2Icons.sun,
+                // the theme, in a visible square: a sun in dark mode (tap for light),
+                // a moon in light mode (tap for dark)
+                child: V2IconButton(context.watch<ThemeController>().isDark ? V2Icons.sun : V2Icons.moon,
                     tooltip: context.watch<ThemeController>().isDark ? 'Switch to light mode' : 'Switch to dark mode',
-                    plain: true,
                     onPressed: () => context.read<ThemeController>().toggle()),
               ),
             ]),
