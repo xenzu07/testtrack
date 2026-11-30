@@ -26,6 +26,9 @@ interface ServiceAccount {
 // Sends pushes to registered phones (Firebase Cloud Messaging, HTTP v1 API)
 // and browsers (Web Push with VAPID). Each channel is off until its keys are
 // configured; a failed push never affects the saved notification.
+// must match the channel the phone app creates (mobile/lib/core/push.dart)
+export const ANDROID_CHANNEL_ID = 'facilitrack_updates';
+
 @Injectable()
 export class PushService implements OnModuleInit {
   private readonly logger = new Logger(PushService.name);
@@ -113,7 +116,19 @@ export class PushService implements OnModuleInit {
               token: d.token,
               notification: { title: msg.title, body: msg.body },
               data,
-              android: { priority: 'HIGH', notification: { tag: msg.notificationId } },
+              // shown by the phone itself when the app is closed or in the
+              // background, on the app's high-importance "Updates" channel
+              // (created by the app; see mobile/lib/core/push.dart)
+              android: {
+                priority: 'HIGH',
+                notification: {
+                  tag: msg.notificationId,
+                  channel_id: ANDROID_CHANNEL_ID,
+                  sound: 'default',
+                  default_vibrate_timings: true,
+                  notification_priority: 'PRIORITY_HIGH',
+                },
+              },
               apns: { payload: { aps: { sound: 'default' } } },
             },
           }),

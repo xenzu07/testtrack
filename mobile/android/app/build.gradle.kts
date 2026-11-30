@@ -6,12 +6,16 @@ plugins {
 
 android {
     namespace = "ph.edu.cvsu.facilitrack_mobile"
-    compileSdk = flutter.compileSdkVersion
+    // 37: required by flutter_local_notifications and permission_handler (compile only;
+    // the app still runs on Android 7.0+, see minSdk)
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // needed by flutter_local_notifications
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -46,4 +50,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

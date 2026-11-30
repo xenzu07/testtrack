@@ -2,13 +2,13 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/realtime.dart';
 import '../forms/signature_pad.dart';
 import '../auth/auth_provider.dart';
 import '../tech/v2.dart';
+import '../../core/open_external.dart';
 import 'rep_common.dart';
 
 const scheduleChoices = ['Any time', 'Mornings', 'Afternoons', 'Weekends'];
@@ -373,13 +373,16 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
     if (mounted) setState(() => loading = false);
   }
 
-  // a 5-minute link, opened in the phone's browser or PDF viewer
+  // asks first, then a 5-minute link opens in the browser the user picks
   Future<void> openPdf() async {
+    if (!await confirmOpenInBrowser(context, what: 'The printable Job Order Form (PDF)')) return;
+    if (!mounted) return;
     setState(() => opening = true);
     try {
       final res = await ApiClient.instance.dio.post('/job-order-forms/${widget.formId}/pdf-link');
-      final ok = await launchUrl(Uri.parse('${AppConfig.baseUrl}${res.data['path']}'), mode: LaunchMode.externalApplication);
-      if (!ok && mounted) v2Snack(context, 'No app could open the PDF on this phone.');
+      final ok = await openInChosenBrowser(Uri.parse('${AppConfig.baseUrl}${res.data['path']}'),
+          title: 'Open the PDF with');
+      if (!ok && mounted) v2Snack(context, 'No browser could open the PDF on this phone.');
     } catch (e) {
       if (mounted) v2Snack(context, errorMessage(e));
     }

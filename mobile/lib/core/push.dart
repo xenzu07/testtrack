@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'api_client.dart';
+import 'permissions.dart';
 
 /// Phone push through Firebase Cloud Messaging.
 ///
@@ -14,6 +17,12 @@ import 'api_client.dart';
 ///     --dart-define=FIREBASE_MESSAGING_SENDER_ID=... \
 ///     --dart-define=FIREBASE_PROJECT_ID=...
 /// Without them push stays off; the in-app notification list still works.
+/// `--dart-define-from-file=dart_defines.json` passes them all at once (see
+/// tool/firebase_defines.dart, which makes that file from google-services.json).
+///
+/// While the app is closed or in the background, Android shows each push
+/// itself on the "Updates" channel below (the server names it). While the app
+/// is open, Firebase hands the push to the app, which shows it the same way.
 class PushService {
   PushService._();
   static final PushService instance = PushService._();
@@ -45,6 +54,69 @@ class PushService {
   /// 'off' (not set up in this build), 'denied', 'on' or 'unknown'
   String state = 'unknown';
 
+  /// The Android channel pushes are shown on; the server uses the same id
+  /// (backend/src/notifications/push.service.ts).
+  static const channel = AndroidNotificationChannel(
+    'facilitrack_updates',
+    'Updates',
+    description: 'Job offers, report progress and decisions on your requests',
+    importance: Importance.high,
+  );
+  final _local = FlutterLocalNotificationsPlugin();
+
+  Future<void> _initLocal() async {
+    await _local.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_stat_notify'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (r) => _openPayload(r.payload),
+    );
+    await _local
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+    // the app was started by tapping one of these
+    final launch = await _local.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) {
+      Timer(const Duration(milliseconds: 600), () => _openPayload(launch!.notificationResponse?.payload));
+    }
+  }
+
+  void _openPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      _opened.add(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+    } catch (_) {}
+  }
+
+  // a push that arrives while the app is open: show it like a closed-app one
+  Future<void> _showForeground(RemoteMessage m) async {
+    final n = m.notification;
+    if (n == null) return;
+    await _local.show(
+      id: (m.data['notificationId'] ?? m.messageId ?? '${DateTime.now().millisecondsSinceEpoch}').hashCode & 0x7fffffff,
+      title: n.title,
+      body: n.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@drawable/ic_stat_notify',
+          styleInformation: BigTextStyleInformation(n.body ?? ''),
+        ),
+        iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+      ),
+      payload: jsonEncode(m.data),
+    );
+  }
+
   Future<bool> _init() async {
     if (_ready) return true;
     if (_failed) return false;
@@ -61,6 +133,8 @@ class PushService {
           projectId: _projectId,
         ),
       );
+      await _initLocal();
+      FirebaseMessaging.onMessage.listen((m) => _showForeground(m));
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _opened.add(m.data));
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) {
@@ -85,13 +159,17 @@ class PushService {
     }
   }
 
-  /// Asks for permission (Android 13+ / iOS) and registers this phone for the
-  /// signed-in user. Safe to call on every start: failures only turn push off.
+  /// Asks for permission (Android 13+ / iOS), explaining why first, and
+  /// registers this phone for the signed-in user. Safe to call on every
+  /// start: failures only turn push off.
   Future<void> register() async {
     if (!await _init()) return;
     try {
+      // the explanation and prompt come once per install; afterwards this
+      // only reads the current setting (Profile > App permissions changes it)
+      await AppPermissions.askOnce();
       final fm = FirebaseMessaging.instance;
-      final perm = await fm.requestPermission();
+      final perm = await fm.getNotificationSettings();
       if (perm.authorizationStatus == AuthorizationStatus.denied) {
         state = 'denied';
         return;

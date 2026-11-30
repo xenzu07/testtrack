@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase settings for builds (made by tool/firebase_defines.dart)
+/dart_defines.json

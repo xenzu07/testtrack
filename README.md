@@ -357,8 +357,15 @@ Plain HTTP is allowed for development (`android:usesCleartextTraffic="true"` in 
 
 ```bash
 cd mobile
-flutter build apk --release --dart-define=API_URL=https://facilitrack-api.onrender.com
+# once: the Firebase settings for phone push, from the google-services.json
+# downloaded from the Firebase console (the file it writes is not committed)
+dart run tool/firebase_defines.dart path/to/google-services.json
+flutter build apk --release --dart-define-from-file=dart_defines.json --dart-define=API_URL=https://facilitrack-api.onrender.com
 ```
+
+Without `dart_defines.json` the app still builds, but phones get no push notifications (the in-app list still works). The API must also have `FIREBASE_SERVICE_ACCOUNT_BASE64` set (on Render too) to send them.
+
+The app asks before using notifications and the camera (explaining why first), and on Android offers to run in the background so pushes arrive on phones that stop closed apps to save battery. Profile > App permissions shows each one and turns it on later. PDFs open in a browser the user picks, after a confirmation.
 
 The APK is written to `mobile/build/app/outputs/flutter-apk/app-release.apk`. Share it as `FaciliTrack.apk`; installing it over an older copy updates the app. An iPhone build needs a Mac with Xcode and an Apple developer account.
 

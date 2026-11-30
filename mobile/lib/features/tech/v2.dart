@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 
 /* ------------------------------------------------------------------ tokens */
@@ -1177,8 +1178,12 @@ class PhotoPicker extends StatelessWidget {
 }
 
 /// Takes a photo or picks one, resized so uploads stay small on campus Wi-Fi.
-Future<XFile?> takePhoto(ImageSource source) =>
-    ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 70);
+/// The camera is asked for first (with the reason); the gallery needs no
+/// permission (the system photo picker is used).
+Future<XFile?> takePhoto(ImageSource source) async {
+  if (source == ImageSource.camera && !await AppPermissions.camera()) return null;
+  return ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 70);
+}
 
 /* ------------------------------------------------------------------ fields */
 

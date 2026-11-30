@@ -12,6 +12,7 @@ import '../tech/tech_notifications.dart';
 import '../tech/v2.dart';
 import 'rep_archived.dart';
 import 'rep_common.dart';
+import '../settings/permissions_screen.dart';
 import 'rep_details.dart';
 import 'rep_form.dart';
 import 'rep_new_report.dart';
@@ -534,6 +535,8 @@ class _ProfileTab extends StatelessWidget {
           ),
           CardRows([
             row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
+            row(V2Icons.bell, 'App permissions',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PermissionsScreen()))),
           ]),
           CardRows([
             row(V2Icons.user, 'Change personal details',

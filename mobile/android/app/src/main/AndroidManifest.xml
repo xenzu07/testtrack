@@ -2,9 +2,15 @@
 <uses-permission android:name="android.permission.INTERNET"/>
 <!-- Android 13+: asked at sign-in so job and report updates can be shown -->
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<!-- photos of the problem and of finished work (asked before the camera opens) -->
+<uses-permission android:name="android.permission.CAMERA"/>
+<!-- lets the user exempt the app from battery saving, so pushes arrive while it is closed -->
+<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+<uses-permission android:name="android.permission.VIBRATE"/>
+<uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:usesCleartextTraffic="true"
-        android:label="facilitrack_mobile"
+        android:label="FaciliTrack"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -29,6 +35,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Pushes that arrive while the app is closed: shown by Android on the
+             app's "Updates" channel with the app's notification icon -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="facilitrack_updates" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notify" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notify_accent" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

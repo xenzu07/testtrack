@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
+import '../settings/permissions_screen.dart';
 import '../../core/theme.dart';
 import '../auth/change_password.dart';
 import '../auth/auth_provider.dart';
@@ -95,6 +96,8 @@ class _TechProfileTabState extends State<TechProfileTab> {
             // (Notifications is the bell on the Job tab)
             CardRows([
               _row(V2Icons.moon, 'Dark mode', trailing: _Toggle(on: theme.isDark), onTap: theme.toggle),
+              _row(V2Icons.bell, 'App permissions',
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PermissionsScreen()))),
             ]),
             CardRows([
               _row(V2Icons.cap, 'Update my skills',
