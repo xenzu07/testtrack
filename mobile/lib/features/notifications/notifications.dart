@@ -146,35 +146,12 @@ class NotificationsScope extends StatefulWidget {
 
 class _NotificationsScopeState extends State<NotificationsScope> {
   StreamSubscription<Map<String, dynamic>>? _opened;
-  StreamSubscription<Map<String, dynamic>>? _live;
 
   @override
   void initState() {
     super.initState();
     final me = context.read<AuthProvider>().user?.id;
     final ctrl = context.read<NotificationsController>();
-    _live = Realtime.instance.notifications.listen((n) {
-      if (!mounted || n['userId'] != me) return;
-      final messenger = ScaffoldMessenger.of(context);
-      // only the newest is shown; it closes by itself
-      messenger.clearSnackBars();
-      final screen = MediaQuery.sizeOf(context).width;
-      messenger.showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        // no wider than the page content on tablets
-        width: screen > 600 ? 528 : null,
-        duration: const Duration(seconds: 5),
-        persist: false,
-        content: Text('${n['title']}: ${n['body']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(
-          label: 'View',
-          onPressed: () {
-            ctrl.markRead(n);
-            openNotificationTarget(n);
-          },
-        ),
-      ));
-    });
     // after the first frame: loading notifies listeners, which is not
     // allowed while the widget tree is still being built
     if (me != null) WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.start(me));
@@ -187,7 +164,6 @@ class _NotificationsScopeState extends State<NotificationsScope> {
   @override
   void dispose() {
     _opened?.cancel();
-    _live?.cancel();
     super.dispose();
   }
 
