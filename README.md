@@ -549,9 +549,9 @@ The live site and local development share one database, so a schema change reach
 
 | Name | Role |
 |---|---|
-| _De Guzman, Joshua Dredd Stephen_ | _Backend Developer_ |
+| _De Guzman, Joshua Dredd Stephen_ | _Backend & Mobile Developer_ |
 | _Garcia, Charles Derrick_ | _Frontend Developer_ |
-| _Gumapac, Grindale_ | _Mobile Developer_ |
+| _Gumapac, Grindale_ | _Backend & Mobile Developer_ |
 
 **Adviser:** _Mr. Ricky Tepora_
 
