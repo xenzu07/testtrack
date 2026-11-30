@@ -36,7 +36,7 @@ export const CATEGORIES: CategorySpec[] = [
   {
     name: 'Appliances (Aircons, Fans)',
     group: 'Power & equipment',
-    hint: 'Aircons not cooling or leaking, electric fans not turning or noisy, other appliances not working',
+    hint: 'Electric fans, aircons, exhaust fans, refrigerators, water dispensers, microwaves and other plugged-in appliances that do not turn on, are noisy, leak or do not cool',
     unit: 'Mechanical',
     severity: 2,
     from: ['Broken Fan / Aircon', 'Aircon & Fans'],
