@@ -205,6 +205,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       floor = f.length == 1 ? f.first : null;
       final r = floor == null ? <Map<String, dynamic>>[] : rooms;
       locationId = r.length == 1 ? r.first['id'] as String : null;
+      _keepCategoryForRoom();
     });
     return true;
   }
@@ -217,6 +218,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       floor = v;
       final r = rooms;
       locationId = r.length == 1 ? r.first['id'] as String : null;
+      _keepCategoryForRoom();
     });
     return true;
   }
@@ -226,7 +228,10 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     final list = rooms;
     final v = await _choose('Room', [for (final r in list) r['room'] as String]);
     if (v == null || !mounted) return false;
-    setState(() => locationId = list.firstWhere((r) => r['room'] == v)['id'] as String);
+    setState(() {
+      locationId = list.firstWhere((r) => r['room'] == v)['id'] as String;
+      _keepCategoryForRoom();
+    });
     return true;
   }
 
@@ -275,6 +280,23 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       locations.where((l) => l['building'] == building && l['floor'] == floor).toList();
   Map<String, dynamic>? get location => locations.where((l) => l['id'] == locationId).firstOrNull;
   Map<String, dynamic>? get category => categories.where((c) => c['id'] == categoryId).firstOrNull;
+
+  /// The kinds of problem that can be reported in the chosen room (the server
+  /// lists them per room; an older server sends none, so all are shown).
+  List<Map<String, dynamic>> get roomCategories {
+    final ids = location?['categoryIds'];
+    if (ids is! List) return categories;
+    final allowed = ids.map((e) => '$e').toSet();
+    return categories.where((c) => allowed.contains(c['id'])).toList();
+  }
+
+  // a different room may not have the kind of problem chosen before
+  void _keepCategoryForRoom() {
+    if (categoryId != null && !roomCategories.any((c) => c['id'] == categoryId)) {
+      categoryId = null;
+      similar = null;
+    }
+  }
 
   bool get stepOk => switch (step) {
         0 => locationId != null,
@@ -594,7 +616,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
 
   Map<String, List<Map<String, dynamic>>> _groups() {
     final groups = <String, List<Map<String, dynamic>>>{};
-    for (final c in categories) {
+    for (final c in roomCategories) {
       groups.putIfAbsent('${c['group'] ?? ''}', () => []).add(c);
     }
     return groups;

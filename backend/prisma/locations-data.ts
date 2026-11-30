@@ -128,6 +128,7 @@ const BLOCKS: [building: string, floor: string, rooms: string[]][] = [
     '5th Floor',
     ['Male CR', 'Female CR', 'A-501', 'A-502', 'A-503', 'A-504', 'A-505', 'Department of Social Sciences and Humanities'],
   ],
+  ['Canteen', '1st Floor', ['Canteen']],
 ];
 
 export const LOCATIONS: LocationRow[] = BLOCKS.flatMap(([building, floor, rooms]) =>

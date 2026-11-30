@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { reporterArchivedWhere } from '../archive/personal-archive.service';
 import { arrangeCategories } from './category-catalog';
+import { allowedCategoryNames } from './location-categories';
 import { PhotoStorageService } from '../storage/photo-storage.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ListReportsDto } from './dto/list-reports.dto';
@@ -109,8 +110,19 @@ export class ReportsService {
         natural(a.floor, b.floor) ||
         natural(a.room, b.room),
     );
+    // each room lists the categories that can be reported there (all of
+    // them when the room has no rule); the form shows only those
+    const idByName = new Map(categories.map((c) => [c.name, c.id]));
+    const allIds = categories.map((c) => c.id);
+    const withCategories = locations.map((l) => {
+      const names = allowedCategoryNames(l);
+      return {
+        ...l,
+        categoryIds: names ? names.map((n) => idByName.get(n)).filter((id): id is string => !!id) : allIds,
+      };
+    });
     // grouped, in the order reporters see them ("Other" last), with what each covers
-    return { categories: arrangeCategories(categories), locations, urgencies: Object.values(Urgency) };
+    return { categories: arrangeCategories(categories), locations: withCategories, urgencies: Object.values(Urgency) };
   }
 
   async create(
@@ -128,6 +140,13 @@ export class ReportsService {
     });
     if (!location || !location.isActive) {
       throw new NotFoundException('Location not found');
+    }
+    // only the kinds of problem that make sense in this room
+    const allowed = allowedCategoryNames(location);
+    if (allowed && !allowed.includes(category.name)) {
+      throw new BadRequestException(
+        `${category.name} can't be reported for ${location.room}. Choose another kind of problem.`,
+      );
     }
 
     // one report per problem: refused while the same kind of problem in the
