@@ -94,8 +94,10 @@ export function AssignmentFlag({
 }
 
 // where a report is on its way from submission to verified repair
-export function StatusStepper({ status }: { status: Status }) {
-  const current = progressIndex(status);
+// pausedFrom: for a Delayed job, the status it was paused from (Assigned when
+// work had not started yet), so the pause shows on that step
+export function StatusStepper({ status, pausedFrom }: { status: Status; pausedFrom?: Status | null }) {
+  const current = status === 'DELAYED' && pausedFrom ? progressIndex(pausedFrom) : progressIndex(status);
   const delayed = status === 'DELAYED';
   // once verified (Closed) the last step is finished, not still in progress
   const finished = current === PROGRESS_STEPS.length - 1;

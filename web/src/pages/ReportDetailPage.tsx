@@ -44,6 +44,8 @@ const STATUS_DOT: Record<string, string> = {
 function logTitle(l: StatusLog): { title: string; dot: string } {
   const r = l.remarks ?? '';
   if (isProgressUpdate(l)) return { title: 'Progress update', dot: 'progress' };
+  // a pause ends where it started: back to Assigned (not started yet) or In progress
+  if (l.oldStatus === 'DELAYED' && l.newStatus !== 'DELAYED') return { title: 'Resumed', dot: STATUS_DOT[l.newStatus] };
   if (r.startsWith('Job Order Form') && r.includes(' approved')) return { title: 'Request accepted', dot: 'review' };
   if (r.startsWith('Job Order Form') && r.includes('returned for changes')) return { title: 'Form returned', dot: 'delayed' };
   if (r.startsWith('Job Order Form') && r.includes('received by the GSO')) return { title: 'Form received', dot: 'review' };
@@ -154,7 +156,7 @@ export default function ReportDetailPage() {
       </div>
 
       <div className="card card-tight">
-        <StatusStepper status={report.status} />
+        <StatusStepper status={report.status} pausedFrom={openDelay(job)?.previousStatus} />
       </div>
 
       <div className="grid-2 detail-grid">
@@ -693,18 +695,30 @@ function InProgressStage({ report, job, onDone }: { report: Report; job: JobOrde
   );
 }
 
+// the job's open delay, if it is paused
+function openDelay(job: JobOrder | null) {
+  return (job?.delays ?? []).find((x) => !x.resolvedAt) ?? null;
+}
+
+// A paused job stays on the step it was paused from: step 3 (Job order) when
+// work had not started yet, step 4 (In progress) otherwise. Resuming returns
+// it to that same step.
 function DelayedStage({ report, job, onDone }: { report: Report; job: JobOrder; onDone: () => void }) {
-  const d = (job.delays ?? []).find((x) => !x.resolvedAt) ?? null;
+  const d = openDelay(job);
   void report;
+  const beforeStart = d?.previousStatus === 'ASSIGNED';
+  const materials = d?.reason.startsWith('Waiting for materials') ?? false;
   return (
     <Stage
-      step={4}
-      label="In progress"
+      step={beforeStart ? 3 : 4}
+      label={beforeStart ? 'Job order' : 'In progress'}
       tag={<Flag kind="warn">Paused</Flag>}
-      title="Waiting on materials"
+      title={materials ? 'Waiting on materials' : 'Job paused'}
       lead={
         d
-          ? `${d.reportedBy.fullName} paused the job on ${formatDateTime(d.createdAt)}. It resumes when the materials arrive.`
+          ? `${d.reportedBy.fullName} paused the job ${beforeStart ? 'before starting work' : 'during the work'} on ${formatDateTime(d.createdAt)}. ${
+              beforeStart ? 'When it resumes, it goes back to waiting for the work to start.' : 'When it resumes, the work continues.'
+            }`
           : 'The job is paused.'
       }
     >

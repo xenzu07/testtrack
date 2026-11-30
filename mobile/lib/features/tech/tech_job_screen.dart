@@ -794,7 +794,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
         title = 'Update';
       } else if (to == 'DELAYED' && from != 'DELAYED') {
         title = 'Paused';
-      } else if (from == 'DELAYED' && to == 'IN_PROGRESS') {
+      } else if (from == 'DELAYED' && (to == 'IN_PROGRESS' || to == 'ASSIGNED')) {
         title = 'Resumed';
         dot = c.acf;
       } else if (to == 'COMPLETED' && from != 'COMPLETED') {
@@ -858,7 +858,8 @@ class _TechJobScreenState extends State<TechJobScreen> {
       case 'DELAYED':
         return StickyBar(children: [
           Expanded(
-            child: V2Button('Resume Work',
+            // paused before starting: resuming goes back to "Start work"
+            child: V2Button(openDelay(j)?['previousStatus'] == 'ASSIGNED' ? 'Resume Job' : 'Resume Work',
                 icon: V2Icons.bolt, kind: BtnKind.pri, size: BtnSize.lg, block: true, busy: busy, onPressed: resume),
           ),
         ]);

@@ -20,6 +20,16 @@ int _stepOf(String s) => switch (s) {
       _ => 0,
     };
 
+/// The status a paused report was paused from (its last pause in the
+/// history): ASSIGNED when the work had not started yet.
+String? pausedFrom(Map r) {
+  final logs = (r['logs'] as List? ?? const []).cast<Map>();
+  for (final l in logs.reversed) {
+    if (l['newStatus'] == 'DELAYED' && l['oldStatus'] != 'DELAYED') return l['oldStatus'] as String?;
+  }
+  return null;
+}
+
 class RepReportDetailScreen extends StatefulWidget {
   final String reportId;
   /// opens the rating sheet straight away (from "Rate Repair")
@@ -323,7 +333,8 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
       'CLOSED' => 'Fixed and verified',
       _ => statusText(status),
     };
-    final step = _stepOf(status);
+    // a pause before the work started stays on that step
+    final step = status == 'DELAYED' && pausedFrom(r) == 'ASSIGNED' ? _stepOf('ASSIGNED') : _stepOf(status);
     final allDone = status == 'CLOSED';
 
     return MCard(
@@ -501,6 +512,10 @@ class _RepReportDetailScreenState extends State<RepReportDetailScreen> {
         dot = c.red;
       } else if (from == 'DELAYED' && to == 'IN_PROGRESS') {
         title = 'Work resumed';
+        dot = c.amb;
+      } else if (from == 'DELAYED' && to == 'ASSIGNED') {
+        // paused before the work started: back to waiting for it to start
+        title = 'Resumed';
         dot = c.amb;
       } else if (to == 'COMPLETED') {
         title = 'Work finished';
