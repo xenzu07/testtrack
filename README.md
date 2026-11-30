@@ -533,9 +533,9 @@ The live site and local development share one database, so a schema change reach
 
 | Name | Role |
 |---|---|
-| _Add member name_ | _e.g. Backend_ |
-| _Add member name_ | _e.g. Mobile_ |
-| _Add member name_ | _e.g. Web_ |
+| _De Guzman, Joshua Dredd Stephen_ | _Backend Developer_ |
+| _Garcia, Charles Derrick_ | _Frontend Developer_ |
+| _Gumapac, Grindale_ | _Mobile Developer_ |
 
 **Adviser:** _Add adviser name_
 
