@@ -59,7 +59,7 @@ export default function UsersPage() {
       (u) =>
         (!role || u.role === role) &&
         (!status || (status === 'active') === u.isActive) &&
-        (!q || u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)),
+        (!q || u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.studentNumber ?? '').includes(q)),
     );
   }, [users, search, role, status]);
 
@@ -147,7 +147,7 @@ export default function UsersPage() {
       )}
 
       <div className="filters">
-        <input className="search" style={{ width: 260 }} placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="search" style={{ width: 260 }} placeholder="Search name, email or student number" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={role} onChange={(e) => setRole(e.target.value as Role | '')}>
           <option value="">All roles</option>
           {roles.map((r) => (
@@ -187,7 +187,10 @@ export default function UsersPage() {
                 </td>
                 <td data-label="Email">{u.email}</td>
                 <td data-label="Role">{ROLE_LABEL[u.role] ?? u.role}</td>
-                <td data-label="Type / Trade unit">{u.tradeUnit?.name ?? (u.userType ? userTypeLabel(u.userType) : '—')}</td>
+                <td data-label="Type / Trade unit">
+                  {u.tradeUnit?.name ?? (u.userType ? userTypeLabel(u.userType) : '—')}
+                  {u.studentNumber && <div className="muted small">{u.studentNumber}</div>}
+                </td>
                 <td data-label="Status">
                   {u.isActive ? <span className="flag flag-ok">Active</span> : <span className="flag flag-muted">Inactive</span>}
                   {u.mustChangePassword && u.isActive && <span className="muted small"> · new password pending</span>}
@@ -262,6 +265,7 @@ function UserForm({
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>(existing?.role ?? 'REPORTER');
   const [userType, setUserType] = useState(existing?.userType ?? 'student');
+  const [studentNumber, setStudentNumber] = useState(existing?.studentNumber ?? '');
   const [tradeUnitId, setTradeUnitId] = useState(existing?.tradeUnit?.id ?? '');
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -276,11 +280,15 @@ function UserForm({
   );
   const roleLocked = isSelf || (existing !== null && !can(me, P.ACCOUNTS_ASSIGN_ROLE));
 
+  const isStudent = role === 'REPORTER' && userType === 'student';
+  // 9 digits, e.g. 202410231; required for a new student, may stay empty for older accounts
+  const studentNumberOk = /^\d{9}$/.test(studentNumber.trim()) || (existing !== null && studentNumber.trim() === '' && !existing.studentNumber);
   const canSave =
     fullName.trim().length >= 2 &&
     email.includes('@') &&
     (existing !== null || password.length >= 8) &&
-    (role !== 'TECHNICIAN' || tradeUnitId !== '');
+    (role !== 'TECHNICIAN' || tradeUnitId !== '') &&
+    (!isStudent || studentNumberOk);
 
   async function send(currentPassword?: string) {
     const body = {
@@ -288,6 +296,7 @@ function UserForm({
       email: email.trim(),
       role,
       userType: role === 'REPORTER' ? userType : undefined,
+      studentNumber: isStudent ? studentNumber.trim() : undefined,
       tradeUnitId: role === 'TECHNICIAN' ? tradeUnitId : undefined,
       currentPassword,
     };
@@ -380,6 +389,19 @@ function UserForm({
               <option value="faculty">Faculty</option>
               <option value="staff">Staff</option>
             </select>
+          </label>
+        )}
+        {isStudent && (
+          <label className="field">
+            Student number
+            <input
+              inputMode="numeric"
+              maxLength={9}
+              placeholder="e.g. 202410231"
+              value={studentNumber}
+              onChange={(e) => setStudentNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
+            />
+            {studentNumber !== '' && !/^\d{9}$/.test(studentNumber) && <span className="muted small">Must have 9 digits.</span>}
           </label>
         )}
         {role === 'TECHNICIAN' && (

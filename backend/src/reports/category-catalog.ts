@@ -26,25 +26,20 @@ export const CATEGORIES: CategorySpec[] = [
   {
     name: 'Electrical (Lights, Outlets, Wiring)',
     group: 'Power & equipment',
-    hint: 'Lights out or flickering, outlets, switches, exposed or burnt wiring, power loss',
+    hint: 'Lights out or flickering, outlets, switches, exposed or burnt wiring, power loss, emergency lights, exit signs, fire alarms',
     unit: 'Electrical',
     severity: 4,
-    from: ['Faulty Lighting', 'Faulty Wiring / Outlet'],
+    // Safety Equipment was merged in: its exit signs, emergency lights and
+    // fire alarms are electrical work and went to the Electrical unit already
+    from: ['Faulty Lighting', 'Faulty Wiring / Outlet', 'Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)'],
   },
   {
-    name: 'Aircon & Fans',
+    name: 'Appliances (Aircons, Fans)',
     group: 'Power & equipment',
-    hint: 'Aircon not cooling or leaking, fans not turning or noisy',
+    hint: 'Aircons not cooling or leaking, electric fans not turning or noisy, other appliances not working',
     unit: 'Mechanical',
     severity: 2,
-    from: ['Broken Fan / Aircon'],
-  },
-  {
-    name: 'Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)',
-    group: 'Power & equipment',
-    hint: 'Fire extinguishers, exit signs, emergency lights, fire alarms',
-    unit: 'Electrical',
-    severity: 3,
+    from: ['Broken Fan / Aircon', 'Aircon & Fans'],
   },
   // ---- Water
   {
@@ -114,7 +109,7 @@ export const CATEGORIES: CategorySpec[] = [
   {
     name: 'Other (Not Listed)',
     group: 'Cleanliness & other',
-    hint: 'Anything not listed above. Describe it in the next box.',
+    hint: 'Anything not listed above, such as an empty or missing fire extinguisher. Describe it in the next box.',
     unit: 'Utility',
     severity: 1,
   },

@@ -70,6 +70,7 @@ void main() {
       expect(shortCategory('Pests (Termites, Rodents, Insects)'), 'Pests');
       expect(shortCategory('Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)'), 'Safety Equipment');
       expect(shortCategory('Other (Not Listed)'), 'Other');
+      expect(shortCategory('Appliances (Aircons, Fans)'), 'Appliances');
       expect(shortCategory('Aircon & Fans'), 'Aircon & Fans');
       // older names still read well
       expect(shortCategory('Faulty Wiring / Outlet'), 'Wiring / Outlet');
@@ -82,8 +83,9 @@ void main() {
       expect(categoryLook('No Water Supply').icon, V2Icons.drop);
       expect(categoryLook('Doors, Windows & Furniture').icon, V2Icons.door);
       expect(categoryLook('Pests (Termites, Rodents, Insects)').icon, V2Icons.bug);
-      // says "Emergency Lights" but is safety equipment, not electrical
+      // older category (merged into Electrical); old reports still show its icon
       expect(categoryLook('Safety Equipment (Fire Extinguishers, Exit Signs, Emergency Lights)').icon, V2Icons.shield);
+      expect(categoryLook('Appliances (Aircons, Fans)').icon, V2Icons.fan);
       expect(categoryLook('Other (Not Listed)').icon, V2Icons.wrench);
     });
   });

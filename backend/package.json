@@ -41,6 +41,7 @@
     "db:user-details": "prisma db execute --file prisma/sql/011_user_details.sql --schema prisma/schema.prisma",
     "db:super-admin": "prisma db execute --file prisma/sql/012_super_admin_developer.sql --schema prisma/schema.prisma",
     "db:super-admin:down": "prisma db execute --file prisma/sql/012_super_admin_developer_down.sql --schema prisma/schema.prisma",
+    "db:student-number": "prisma db execute --file prisma/sql/013_student_number.sql --schema prisma/schema.prisma",
     "superadmin:create": "ts-node scripts/create-super-admin.ts"
   },
   "dependencies": {

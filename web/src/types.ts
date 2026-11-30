@@ -337,6 +337,7 @@ export interface ManagedUser {
   email: string;
   role: Role;
   userType: string | null;
+  studentNumber?: string | null;
   isActive: boolean;
   isTestAccount: boolean;
   mustChangePassword: boolean;

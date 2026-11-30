@@ -15,6 +15,7 @@ import { AuditRequest, AuditService, diff } from '../audit/audit.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { studentNumberFor } from './student-number';
 
 // never return passwordHash
 export const userSelect = {
@@ -23,6 +24,7 @@ export const userSelect = {
   email: true,
   role: true,
   userType: true,
+  studentNumber: true,
   isActive: true,
   isTestAccount: true,
   mustChangePassword: true,
@@ -96,7 +98,7 @@ export class UsersService {
     if (actor.role !== Role.DEVELOPER) return users;
     return users
       .filter((u) => u.role !== Role.SUPER_ADMIN)
-      .map((u) => (u.isTestAccount ? u : { ...u, fullName: maskName(u.fullName), email: maskEmail(u.email) }));
+      .map((u) => (u.isTestAccount ? u : { ...u, fullName: maskName(u.fullName), email: maskEmail(u.email), studentNumber: u.studentNumber ? '*********' : null }));
   }
 
   private async resolveTradeUnit(role: Role, tradeUnitId?: string | null) {
@@ -111,7 +113,10 @@ export class UsersService {
 
   private rethrow(e: unknown): never {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      throw new ConflictException('That email is already registered');
+      const target = String((e.meta as { target?: unknown } | undefined)?.target ?? '');
+      throw new ConflictException(
+        target.includes('studentNumber') ? 'That student number is already registered' : 'That email is already registered',
+      );
     }
     throw e;
   }
@@ -121,6 +126,11 @@ export class UsersService {
     this.needForRole(actor, dto.role);
     if (dto.role === Role.SUPER_ADMIN) await this.reauth(actor, dto.currentPassword);
     const tradeUnitId = await this.resolveTradeUnit(dto.role, dto.tradeUnitId);
+    const userType = dto.role === Role.REPORTER ? dto.userType?.trim() || null : null;
+    const studentNumber = studentNumberFor(dto.role, userType, dto.studentNumber);
+    if (dto.role === Role.REPORTER && userType?.toLowerCase() === 'student' && !studentNumber) {
+      throw new BadRequestException('Enter the student number of this student');
+    }
     let created: ListedUser;
     try {
       created = await this.prisma.user.create({
@@ -129,7 +139,8 @@ export class UsersService {
           email: dto.email.trim().toLowerCase(),
           passwordHash: await hashPassword(dto.password),
           role: dto.role,
-          userType: dto.role === Role.REPORTER ? dto.userType?.trim() || null : null,
+          userType,
+          studentNumber,
           tradeUnitId,
           // a new Super Admin or Developer sets their own password first
           mustChangePassword: dto.role === Role.SUPER_ADMIN || dto.role === Role.DEVELOPER,
@@ -160,7 +171,7 @@ export class UsersService {
     const roleChanged = role !== user.role;
     const deactivating = dto.isActive === false && user.isActive;
     const reactivating = dto.isActive === true && !user.isActive;
-    const editing = ['fullName', 'email', 'userType', 'tradeUnitId'].some(
+    const editing = ['fullName', 'email', 'userType', 'studentNumber', 'tradeUnitId'].some(
       (k) => dto[k as keyof UpdateUserDto] !== undefined,
     );
 
@@ -190,12 +201,14 @@ export class UsersService {
 
     // a role change or deactivation ends the user's existing sessions
     const endSessions = roleChanged || deactivating;
+    const userType =
+      role === Role.REPORTER ? (dto.userType !== undefined ? dto.userType.trim() || null : user.userType) : null;
     const next = {
       fullName: dto.fullName?.trim(),
       email: dto.email?.trim().toLowerCase(),
       role,
-      userType:
-        role === Role.REPORTER ? (dto.userType !== undefined ? dto.userType.trim() || null : user.userType) : null,
+      userType,
+      studentNumber: studentNumberFor(role, userType, dto.studentNumber !== undefined ? dto.studentNumber : user.studentNumber),
       tradeUnitId,
       isActive: dto.isActive,
     };

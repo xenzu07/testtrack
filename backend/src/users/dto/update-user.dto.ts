@@ -1,5 +1,6 @@
-import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { Matches, IsBoolean, IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '@prisma/client';
+import { STUDENT_NUMBER, STUDENT_NUMBER_MESSAGE } from '../student-number';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -21,6 +22,11 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(30)
   userType?: string;
+
+  // students: their 9-digit student number, e.g. 202410231 ("" clears it)
+  @IsOptional()
+  @Matches(STUDENT_NUMBER, { message: STUDENT_NUMBER_MESSAGE })
+  studentNumber?: string;
 
   @IsOptional()
   @IsUUID()

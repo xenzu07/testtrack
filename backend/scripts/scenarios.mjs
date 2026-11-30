@@ -291,7 +291,7 @@ async function main() {
   /* ------------------------------------------------ S6: the 5-job limit */
   {
     const mech = await login('mechanic@test.com');
-    const fan = cat('Aircon & Fans');
+    const fan = cat('Appliances (Aircons, Fans)');
     const before = (await call(coord, 'GET', `/job-orders/technicians?tradeUnitId=${fan.defaultTradeUnit.id}`)).data
       .find((t) => t.id === ids['mechanic@test.com']).workload.active;
     const room = 5 - before; // jobs left before the limit

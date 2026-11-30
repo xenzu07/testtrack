@@ -430,7 +430,7 @@ class V2Icon extends StatelessWidget {
   if (n.contains('electric') || n.contains('light') || n.contains('wiring') || n.contains('outlet')) {
     return (icon: V2Icons.bolt, color: org);
   }
-  if (n.contains('fan') || n.contains('aircon')) {
+  if (n.contains('appliance') || n.contains('fan') || n.contains('aircon')) {
     return (icon: V2Icons.fan, color: blu);
   }
   if (n.contains('plumbing') || n.contains('leak') || n.contains('toilet') || n.contains('drain')) {

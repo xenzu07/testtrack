@@ -14,6 +14,8 @@ model User {
   passwordHash        String
   role                Role
   userType            String?
+  // students only: their CvSU student number (9 digits, e.g. 202410231)
+  studentNumber       String?              @unique
   // reporters: their department or office and contact number, asked when they
   // first sign in; they fill in the Job Order Form
   department          String?

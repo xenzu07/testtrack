@@ -35,6 +35,7 @@ care, and run `reports:clear` or `scenarios` only when you mean to.
 | `npm run seed` | Trade units, categories, locations and test accounts |
 | `npm run superadmin:create [-- --promote]` | Create the first Super Admin from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` (or prompts) |
 | `npm run db:super-admin` / `db:super-admin:down` | Apply or roll back the Super Admin and Developer schema change |
+| `npm run db:student-number` | Add the student number column (run before deploying the API that uses it) |
 | `npm run categories:update [-- --confirm]` | Sync report categories with `src/reports/category-catalog.ts` |
 | `npx ts-node prisma/sync-locations.ts [--apply]` | Sync campus locations with `prisma/locations-data.ts` |
 | `npm run reports:clear [-- --confirm]` | Delete every report and everything tied to it (cannot be undone) |

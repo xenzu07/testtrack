@@ -1,5 +1,6 @@
-import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { Matches, IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { Role } from '@prisma/client';
+import { STUDENT_NUMBER, STUDENT_NUMBER_MESSAGE } from '../student-number';
 import { IsAcceptablePassword } from '../../auth/password';
 
 export class CreateUserDto {
@@ -23,6 +24,11 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(30)
   userType?: string;
+
+  // students: their 9-digit student number, e.g. 202410231 ("" clears it)
+  @IsOptional()
+  @Matches(STUDENT_NUMBER, { message: STUDENT_NUMBER_MESSAGE })
+  studentNumber?: string;
 
   // required for technicians
   @ValidateIf((o: CreateUserDto) => o.role === Role.TECHNICIAN)
