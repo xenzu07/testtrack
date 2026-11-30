@@ -63,7 +63,6 @@ async function main() {
         affectedPeople: r.affectedPeople,
         safetyHazard: r.safetyHazard,
         blocksUse: r.blocksUse,
-        corroboratingReports: 0,
       });
       console.log(
         `  ${r.id.slice(0, 8)} ${r.category.name.padEnd(24)} ${r.status.padEnd(12)} -> ${res.level} (${res.score})` +

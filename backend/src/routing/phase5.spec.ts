@@ -7,7 +7,6 @@ const base = {
   affectedPeople: 0,
   safetyHazard: false,
   blocksUse: false,
-  corroboratingReports: 0,
 };
 
 describe('priority scoring (system-set; the reporter chooses no urgency)', () => {
@@ -33,11 +32,10 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
     expect(r.level).toBe('P2');
   });
 
-  it('caps at 100 and counts confirmed duplicate reports', () => {
-    const max = { ...base, categorySeverity: 4, safetyHazard: true, blocksUse: true, affectedPeople: 3 };
-    expect(scorePriority({ ...max, corroboratingReports: 9 }).score).toBe(100);
-    expect(scorePriority({ ...base, corroboratingReports: 1 }).score - scorePriority(base).score).toBe(5);
-    expect(scorePriority({ ...base, corroboratingReports: 4 }).score - scorePriority(base).score).toBe(10);
+  it('tops out at 90 from four factors, with no count of other reports', () => {
+    const max = scorePriority({ ...base, categorySeverity: 4, safetyHazard: true, blocksUse: true, affectedPeople: 3 });
+    expect([max.score, max.level]).toEqual([90, 'P1']);
+    expect(max.factors.map((f) => f.key)).toEqual(['severity', 'safetyHazard', 'blocksUse', 'affectedPeople']);
   });
 
   it('asks for a check only when the impact answers are missing', () => {
@@ -49,7 +47,7 @@ describe('priority scoring (system-set; the reporter chooses no urgency)', () =>
   it('explains itself: factor points add up to the score, and there is no urgency factor', () => {
     const r = scorePriority({ ...base, categorySeverity: 3, blocksUse: true, affectedPeople: 3 });
     expect(r.factors.reduce((s, f) => s + f.points, 0)).toBe(r.score);
-    expect(r.factors.map((f) => f.max).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(r.factors.map((f) => f.max).reduce((a, b) => a + b, 0)).toBe(90);
     expect(r.factors.map((f) => f.key)).not.toContain('urgency');
   });
 

@@ -1,4 +1,4 @@
-// Priority scoring: turns what a report says into a 0-100 score and a level.
+// Priority scoring: turns what a report says into a 0-90 score and a level.
 // The reporter does not choose an urgency; the system decides it from facts
 // it can check. Urgency and priority are one value: Report.urgency is kept
 // in step with the priority (P1 = Critical ... P4 = Low).
@@ -9,8 +9,11 @@
 //   safety hazard                yes: 30                                  max 30
 //   room/facility unusable       yes: 15                                  max 15
 //   people affected              just me 0, 2-10: 5, 11-50: 10, 50+: 15   max 15
-//   other reports of the same    1 more: 5, 2 or more: 10                 max 10
-//   problem (confirmed links)
+//                                                                  total  max 90
+//
+// Other reports of the same problem are not a factor: the system accepts only
+// one report per problem while it is being handled, so there is nothing to
+// count.
 //
 // Levels:  P1 Critical >= 70   P2 High >= 50   P3 Medium >= 30   P4 Low < 30
 // A reported safety hazard is never below P2.
@@ -69,7 +72,6 @@ export interface PriorityInput {
   affectedPeople: number | null; // 0-3
   safetyHazard: boolean | null;
   blocksUse: boolean | null;
-  corroboratingReports: number; // other reports confirmed as the same problem
 }
 
 export interface PriorityFactor {
@@ -101,7 +103,6 @@ export function scorePriority(input: PriorityInput): PriorityResult {
   const severity = clamp(input.categorySeverity, 1, 4);
   const people =
     input.affectedPeople === null ? null : clamp(input.affectedPeople, 0, 3);
-  const corroboration = clamp(input.corroboratingReports, 0, 1000);
   const yesNo = (v: boolean | null) =>
     v === null ? 'Not answered' : v ? 'Yes' : 'No';
 
@@ -134,19 +135,9 @@ export function scorePriority(input: PriorityInput): PriorityResult {
       points: people === null ? 0 : PEOPLE_POINTS[people],
       max: 15,
     },
-    {
-      key: 'corroboration',
-      label: 'Other reports of the same problem',
-      value: String(corroboration),
-      points: corroboration >= 2 ? 10 : corroboration === 1 ? 5 : 0,
-      max: 10,
-    },
   ];
 
-  const score = Math.min(
-    100,
-    factors.reduce((sum, f) => sum + f.points, 0),
-  );
+  const score = factors.reduce((sum, f) => sum + f.points, 0);
   let level = levelFor(score);
   // a hazard to people is never treated as routine
   if (input.safetyHazard && (level === 'P3' || level === 'P4')) level = 'P2';

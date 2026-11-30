@@ -40,7 +40,6 @@ export class PriorityService {
       affectedPeople: report.affectedPeople,
       safetyHazard: report.safetyHazard,
       blocksUse: report.blocksUse,
-      corroboratingReports: 0,
     });
     const flags: ReviewFlag[] = [...result.flags];
 

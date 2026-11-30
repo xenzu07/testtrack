@@ -142,7 +142,6 @@ export class ReportsService {
       affectedPeople: dto.affectedPeople ?? null,
       safetyHazard: dto.safetyHazard ?? null,
       blocksUse: dto.blocksUse ?? null,
-      corroboratingReports: 0,
     });
 
     // the photo goes to storage first, under the report's own folder; if the

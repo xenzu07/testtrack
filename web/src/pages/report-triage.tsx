@@ -59,7 +59,9 @@ export function PriorityPanel({ report, onChanged }: { report: Report; onChanged
 
   if (!data) return error ? <p className="error-text">{error}</p> : <p className="muted">Loading...</p>;
 
-  const factors = data.priorityFactors ?? [];
+  // reports scored before the corroboration factor was removed still carry
+  // it (always 0 points); it is no longer part of the score
+  const factors = (data.priorityFactors ?? []).filter((f) => f.key !== 'corroboration');
   const overridden = data.priorityLocked && data.priority !== data.autoPriority;
   // the server never lets a safety hazard drop below P2
   const blocked = (p: PriorityLevel) => report.safetyHazard === true && (p === 'P3' || p === 'P4');
