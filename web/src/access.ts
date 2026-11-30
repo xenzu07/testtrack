@@ -28,8 +28,24 @@ export const P = {
 
 export type Permission = (typeof P)[keyof typeof P];
 
-export function can(user: { permissions?: string[] } | null | undefined, ...any: Permission[]): boolean {
-  return !!user?.permissions && any.some((p) => user.permissions!.includes(p));
+// Used only when the server sent no permission list (an API older than the
+// roles update, or a session saved before it), so the dashboard never shows an
+// empty sidebar. It matches backend src/auth/permissions.ts; the server still
+// checks every request, so this can only show a page, never allow an action.
+const FALLBACK: Partial<Record<Role, string[]>> = {
+  COORDINATOR: [P.GSO_MANAGE],
+  ADMIN: [P.GSO_MANAGE, P.ACCOUNTS_VIEW, P.ACCOUNTS_CREATE, P.ACCOUNTS_EDIT, P.ACCOUNTS_DEACTIVATE, P.ACCOUNTS_REACTIVATE, P.ACCOUNTS_RESET_PASSWORD, P.ACCOUNTS_ASSIGN_ROLE],
+};
+
+function permissionsOf(user: { permissions?: string[]; role?: Role }): string[] {
+  if (user.permissions && user.permissions.length > 0) return user.permissions;
+  return (user.role && FALLBACK[user.role]) || [];
+}
+
+export function can(user: { permissions?: string[]; role?: Role } | null | undefined, ...any: Permission[]): boolean {
+  if (!user) return false;
+  const mine = permissionsOf(user);
+  return any.some((p) => mine.includes(p));
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -45,7 +61,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const DASHBOARD_ROLES: Role[] = ['COORDINATOR', 'ADMIN', 'SUPER_ADMIN', 'DEVELOPER'];
 
 /** Where a user lands: the GSO overview, or the developer tools. */
-export function homePath(user: { permissions?: string[] } | null | undefined): string {
+export function homePath(user: { permissions?: string[]; role?: Role } | null | undefined): string {
   if (can(user, P.GSO_MANAGE)) return '/overview';
   if (can(user, P.DEV_HEALTH_VIEW)) return '/dev/health';
   if (can(user, P.ACCOUNTS_VIEW)) return '/users';
