@@ -74,7 +74,7 @@ class Gate extends StatelessWidget {
         // coordinators, Campus Admins, Super Admins and Developers
         return const PlaceholderHome(
           title: 'Use the web dashboard',
-          message: 'The GSO, administrators and developers work on the FaciliTrack web dashboard.',
+          message: 'The GSO, administrators and developers work on the FACILITRACK web dashboard.',
         );
     }
   }

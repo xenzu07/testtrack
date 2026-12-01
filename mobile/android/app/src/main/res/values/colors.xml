@@ -2,4 +2,6 @@
 <resources>
     <!-- tint of the notification icon (the app's green) -->
     <color name="notify_accent">#15964F</color>
+    <!-- app icon tile: the FACILITRACK green (same as the sign-in logo) -->
+    <color name="ic_launcher_background">#1F9D57</color>
 </resources>
