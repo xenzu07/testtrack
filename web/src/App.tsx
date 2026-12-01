@@ -7,6 +7,8 @@ import Layout from './Layout';
 import { P, can, homePath } from './access';
 import type { Permission } from './access';
 import LoginPage from './pages/LoginPage';
+// already part of the frame (bell menu), so not loaded separately
+import { NotificationsPage } from './notifications';
 
 // each page is loaded when it is first opened, so the first visit downloads
 // only the sign-in page and the frame
@@ -31,7 +33,6 @@ const ApiDocsPage = lazyNamed(() => import('./pages/DevToolsPage'), 'ApiDocsPage
 const FeatureFlagsPage = lazyNamed(() => import('./pages/DevToolsPage'), 'FeatureFlagsPage');
 const MaintenancePage = lazyNamed(() => import('./pages/DevToolsPage'), 'MaintenancePage');
 const TestAccountsPage = lazyNamed(() => import('./pages/DevToolsPage'), 'TestAccountsPage');
-const NotificationsPage = lazy(() => import('./notifications').then((m) => ({ default: m.NotificationsPage })));
 
 // the API enforces every permission; this only keeps users off pages they
 // cannot use, sending them to their own start page instead

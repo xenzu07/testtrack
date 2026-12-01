@@ -550,7 +550,7 @@ class _TechJobScreenState extends State<TechJobScreen> {
     return null;
   }
 
-  // done for this technician: closed or merged away (only these can be archived)
+  // done for this technician: closed, or no longer theirs (only these can be archived)
   bool _finished(Map j) =>
       notMine(j) || j['status'] == 'CLOSED' || j['status'] == 'CANCELLED' || j['myArchivedAt'] != null;
 

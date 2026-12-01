@@ -113,7 +113,8 @@ export class UsersService {
 
   private rethrow(e: unknown): never {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      const target = String((e.meta as { target?: unknown } | undefined)?.target ?? '');
+      // the unique field(s): a string or a list of names, depending on the database
+      const target = JSON.stringify((e.meta as { target?: unknown } | undefined)?.target ?? '');
       throw new ConflictException(
         target.includes('studentNumber') ? 'That student number is already registered' : 'That email is already registered',
       );

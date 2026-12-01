@@ -1,8 +1,6 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { existsSync } from 'fs';
-import { join } from 'path';
 import { AppModule } from './app.module';
 import { corsOriginCheck, warnIfCorsOpen } from './common/cors';
 
@@ -38,34 +36,6 @@ async function bootstrap() {
   warnIfCorsOpen();
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-
-  // LEGACY: photos uploaded before the move to Supabase Storage were saved in
-  // ./uploads and are still referenced as "/uploads/<file>" until
-  // `npm run storage:migrate-legacy` copies them to the bucket. After that,
-  // set SERVE_LEGACY_UPLOADS=false. Only image files are served, and never
-  // as anything the browser could run.
-  const uploadsDir = join(process.cwd(), 'uploads');
-  if (process.env.SERVE_LEGACY_UPLOADS !== 'false' && existsSync(uploadsDir)) {
-    app.use('/uploads', (req: any, res: any, next: () => void) => {
-      if (!/^\/[\w.-]+\.(jpe?g|png|webp)$/i.test(req.path)) {
-        res.status(404).end();
-        return;
-      }
-      next();
-    });
-    app.useStaticAssets(uploadsDir, {
-      prefix: '/uploads',
-      index: false,
-      dotfiles: 'deny',
-      setHeaders: (res) => {
-        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-        res.setHeader('Cache-Control', 'private, max-age=3600');
-      },
-    });
-    logger.warn(
-      'Serving legacy /uploads photos. Run `npm run storage:migrate-legacy`, then set SERVE_LEGACY_UPLOADS=false.',
-    );
-  }
 
   // for the host's health check (no login, no database call)
   app.getHttpAdapter().get('/health', (_req: any, res: any) => {

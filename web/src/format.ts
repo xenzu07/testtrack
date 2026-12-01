@@ -15,7 +15,6 @@ export const priorityRank = (p: PriorityLevel | null | undefined) => (p ? PRIORI
 
 export const REVIEW_FLAG_LABEL: Record<ReviewFlagCode, string> = {
   impact_missing: 'Impact questions were not answered (older app version)',
-  possible_duplicate: 'May be the same problem as another report',
 };
 
 export const STATUSES: Status[] = [

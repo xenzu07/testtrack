@@ -55,14 +55,6 @@ export type NotifyEvent =
       action: 'receive' | 'approve' | 'decline';
       note?: string | null;
     }
-  | {
-      type: 'report.linked';
-      reportId: string;
-      actorId: string;
-      reporterIds: string[];
-      cancelledJob?: { id: string; jobOrderNo: string; technicianId: string | null } | null;
-      keptJobOrderNo?: string | null;
-    }
   | { type: 'priority.review'; reportId: string };
 
 // what the rules need to know about the report the event is about
@@ -285,27 +277,6 @@ export function messagesFor(e: NotifyEvent, r: ReportContext): Message[] {
             ? ['Form approved', `${form} was approved.`]
             : ['Request declined', clip(`${form} was declined by the GSO${e.note ? `: ${e.note.replace(/[.!\s]+$/, '')}` : ''}. If the problem continues, you can report it again.`)];
       return [{ to: [r.reporterId], kind: 'form.status', title, body, formId: e.formId }];
-    }
-
-    case 'report.linked': {
-      const out: Message[] = [
-        {
-          to: e.reporterIds,
-          kind: 'report.status',
-          title: 'Report linked',
-          body: `Your ${r.category} report is the same problem as an earlier report and is handled with it.`,
-        },
-      ];
-      if (e.cancelledJob?.technicianId) {
-        out.push({
-          to: [e.cancelledJob.technicianId],
-          kind: 'job.withdrawn',
-          title: 'Job merged',
-          body: `${e.cancelledJob.jobOrderNo} was merged into ${e.keptJobOrderNo ?? 'another job order'}: same problem, no separate work needed.`,
-          jobOrderId: e.cancelledJob.id,
-        });
-      }
-      return out;
     }
 
     case 'priority.review':

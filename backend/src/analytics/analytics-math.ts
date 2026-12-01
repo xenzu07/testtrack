@@ -4,7 +4,6 @@
 
 import { BadRequestException } from '@nestjs/common';
 
-export const TZ = 'Asia/Manila';
 const OFFSET_MS = 8 * 3600_000;
 const DAY_MS = 86_400_000;
 

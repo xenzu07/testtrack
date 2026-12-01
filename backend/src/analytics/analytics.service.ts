@@ -20,7 +20,7 @@
 //   completion rate  of the jobs accepted in the period, the share now
 //                  completed
 //   active         jobs assigned to them right now (any period)
-//   Cancelled job orders (merged under the old duplicate links) never count.
+//   Cancelled job orders never count.
 
 import {
   ForbiddenException,
@@ -83,7 +83,7 @@ export class AnalyticsService {
   ) {}
 
   // per job order: when its technician accepted it and when work was last
-  // completed (cancelled/merged job orders are excluded)
+  // completed (cancelled job orders are excluded)
   private jobFacts(technicianId?: string) {
     const onlyTech = technicianId
       ? Prisma.sql`AND jo."technicianId" = ${technicianId}`

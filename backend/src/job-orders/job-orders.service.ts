@@ -282,7 +282,7 @@ export class JobOrdersService {
     });
   }
 
-  // cancelled duplicates are left out, as in findAll
+  // cancelled job orders are left out, as in findAll
   findAssigned(technicianId: string) {
     return this.prisma.jobOrder.findMany({
       where: { technicianId, status: { not: Status.CANCELLED } },

@@ -5,9 +5,9 @@ export const API_URL: string =
 export const TOKEN_KEY = 'facilitrack_token';
 export const USER_KEY = 'facilitrack_user';
 
-// Photos come back either as signed Supabase Storage links (absolute, valid
-// for a limited time) or, for photos not yet migrated, as "/uploads/..." paths
-// on the API server. Returns undefined when the photo is unavailable.
+// Photos come back as signed Supabase Storage links (absolute, valid for a
+// limited time); a relative path is read from the API server. Returns
+// undefined when the photo is unavailable.
 export function mediaUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
   return /^https?:\/\//i.test(url) ? url : `${API_URL}${url}`;

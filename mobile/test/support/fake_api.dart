@@ -89,7 +89,6 @@ Map<String, dynamic> job(String status, {String? answer, String id = 'j1', Strin
     'createdAt': _iso(const Duration(days: 2)),
     'updatedAt': _iso(const Duration(minutes: 12)),
     'tradeUnit': {'id': 'u1', 'name': trade},
-    'mergedInto': null,
     'delays': status == 'DELAYED'
         ? [
             {

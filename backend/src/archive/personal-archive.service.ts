@@ -4,8 +4,8 @@
 // and the GSO archiving something does not hide it on phones.
 //
 // Only finished items can be archived:
-//   reporter   a closed report (a linked duplicate: once its main report closed)
-//   technician a job that was closed or merged away, or an offer they declined
+//   reporter   a closed (verified) report, or a declined request
+//   technician a job that was closed, or an offer they declined
 //              or that was given to someone else
 // Automatically: finished items are archived MOBILE_ARCHIVE_AFTER_DAYS days
 // after they finished (default 7; 0 turns it off). Restoring one restarts
@@ -57,15 +57,13 @@ export class PersonalArchiveService {
         id: true,
         reporterId: true,
         status: true,
-        duplicateOf: { select: { status: true } },
       },
     });
     if (!r) throw new NotFoundException('Report not found');
     if (r.reporterId !== userId) throw new ForbiddenException('This is not your report');
     if (archive) {
-      const finished =
-        r.status === Status.CANCELLED || // the request was declined
-        (r.status === Status.CLOSED && (!r.duplicateOf || r.duplicateOf.status === Status.CLOSED));
+      // closed, or the request was declined
+      const finished = r.status === Status.CLOSED || r.status === Status.CANCELLED;
       if (!finished) {
         throw new BadRequestException('Only finished reports can be archived');
       }
@@ -87,11 +85,7 @@ export class PersonalArchiveService {
         id: { in: ids },
         reporterId: userId,
         reporterArchivedAt: null,
-        OR: [
-          { status: Status.CANCELLED }, // declined
-          { status: Status.CLOSED, duplicateOfId: null },
-          { status: Status.CLOSED, duplicateOf: { status: Status.CLOSED } },
-        ],
+        status: { in: [Status.CLOSED, Status.CANCELLED] }, // closed or declined
       },
       data: { reporterArchivedAt: new Date() },
     });
@@ -112,7 +106,7 @@ export class PersonalArchiveService {
     });
     if (mine === 0) throw new ForbiddenException('This job was never offered to you');
     if (archive) {
-      // finished for them: the job is done or merged away, or it is no longer theirs
+      // finished for them: the job is closed, or it is no longer theirs
       const finished = FINISHED_JOB.includes(job.status) || job.technicianId !== userId;
       if (!finished) throw new BadRequestException('Only finished jobs can be archived');
     }
@@ -134,7 +128,7 @@ export class PersonalArchiveService {
         technicianId: userId,
         techArchivedAt: null,
         OR: [
-          // done or merged away
+          // closed
           { jobOrder: { status: { in: FINISHED_JOB } } },
           // no longer theirs (declined, or given to someone else)
           { jobOrder: { OR: [{ technicianId: null }, { technicianId: { not: userId } }] } },
@@ -162,19 +156,15 @@ export class PersonalArchiveService {
     if (days === 0) return { reports: 0, jobs: 0 };
     const cutoff = new Date(now.getTime() - days * DAY_MS);
 
-    // reports: closed (a linked duplicate once its main report closed), the
-    // close counted on the main report for a duplicate; or declined
+    // reports: closed or declined, counted from that status change
     const reports = await this.prisma.$executeRaw`
       UPDATE "Report" r SET "reporterArchivedAt" = ${now}
       WHERE r."reporterArchivedAt" IS NULL
         AND (r."reporterUnarchivedAt" IS NULL OR r."reporterUnarchivedAt" < ${cutoff})
         AND (
           (r.status = 'CLOSED'
-            AND (r."duplicateOfId" IS NULL OR EXISTS (
-                  SELECT 1 FROM "Report" m WHERE m.id = r."duplicateOfId" AND m.status = 'CLOSED'))
             AND (SELECT max(l."createdAt") FROM "StatusLog" l
-                  WHERE l."reportId" = COALESCE(r."duplicateOfId", r.id)
-                    AND l."newStatus" = 'CLOSED') < ${cutoff})
+                  WHERE l."reportId" = r.id AND l."newStatus" = 'CLOSED') < ${cutoff})
           OR
           (r.status = 'CANCELLED'
             AND (SELECT max(l."createdAt") FROM "StatusLog" l
@@ -182,7 +172,6 @@ export class PersonalArchiveService {
         )`;
 
     // jobs: declined or withdrawn offers, and accepted jobs that were closed
-    // or merged away
     const jobs = await this.prisma.$executeRaw`
       UPDATE "JobAssignment" a SET "techArchivedAt" = ${now}
       WHERE a."techArchivedAt" IS NULL

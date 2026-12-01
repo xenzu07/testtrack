@@ -15,10 +15,7 @@ import { sniffImage } from './image-sniff';
 // backend has already authorised (e.g. a reporter's own report).
 //
 // The database stores the object path (e.g. "reports/<reportId>/<uuid>.jpg")
-// in ReportPhoto.storageUrl and StatusLog.photoUrl. Older rows still hold
-// "/uploads/<file>" paths from the previous local-disk storage; those are
-// left untouched here and served by the legacy route until migrated
-// (see scripts/migrate-legacy-uploads.ts).
+// in ReportPhoto.storageUrl and StatusLog.photoUrl.
 @Injectable()
 export class PhotoStorageService implements OnModuleInit {
   private readonly logger = new Logger(PhotoStorageService.name);
@@ -116,8 +113,8 @@ export class PhotoStorageService implements OnModuleInit {
     return `/object/${encodeURIComponent(this.bucket)}/${encoded}`;
   }
 
-  // true for paths stored by this service (not legacy "/uploads/..." values
-  // and not absolute URLs)
+  // true for object paths stored by this service (not "/..." paths and not
+  // absolute URLs)
   static isStoragePath(value: unknown): value is string {
     return (
       typeof value === 'string' &&

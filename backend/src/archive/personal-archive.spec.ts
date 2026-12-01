@@ -21,26 +21,23 @@ describe('personal archive (phones)', () => {
 
   it('a reporter archives their own closed report', async () => {
     const { svc, prisma } = make();
-    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.CLOSED, duplicateOf: null });
+    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.CLOSED });
     await svc.setReport('r1', 'u1', true);
     expect(prisma.report.update.mock.calls[0][0].data.reporterArchivedAt).toBeInstanceOf(Date);
   });
 
   it('not someone else’s report, and not one still open', async () => {
     const { svc, prisma } = make();
-    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'other', status: Status.CLOSED, duplicateOf: null });
+    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'other', status: Status.CLOSED });
     await expect(svc.setReport('r1', 'u1', true)).rejects.toBeInstanceOf(ForbiddenException);
-    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.IN_PROGRESS, duplicateOf: null });
-    await expect(svc.setReport('r1', 'u1', true)).rejects.toBeInstanceOf(BadRequestException);
-    // a linked duplicate waits for its main report
-    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.CLOSED, duplicateOf: { status: Status.IN_PROGRESS } });
+    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.IN_PROGRESS });
     await expect(svc.setReport('r1', 'u1', true)).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.report.update).not.toHaveBeenCalled();
   });
 
   it('restoring clears it and restarts the count', async () => {
     const { svc, prisma } = make();
-    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.CLOSED, duplicateOf: null });
+    prisma.report.findUnique.mockResolvedValue({ id: 'r1', reporterId: 'u1', status: Status.CLOSED });
     await svc.setReport('r1', 'u1', false);
     const data = prisma.report.update.mock.calls[0][0].data;
     expect(data.reporterArchivedAt).toBeNull();
@@ -81,11 +78,7 @@ describe('personal archive (phones)', () => {
       id: { in: ['a', 'b'] },
       reporterId: 'u1',
       reporterArchivedAt: null,
-      OR: [
-        { status: Status.CANCELLED },
-        { status: Status.CLOSED, duplicateOfId: null },
-        { status: Status.CLOSED, duplicateOf: { status: Status.CLOSED } },
-      ],
+      status: { in: [Status.CLOSED, Status.CANCELLED] },
     });
   });
 

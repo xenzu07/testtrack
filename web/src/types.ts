@@ -7,7 +7,7 @@ export type Status =
   | 'DELAYED'
   | 'COMPLETED'
   | 'CLOSED'
-  // job orders only: merged into another job order for the same problem
+  // a declined request (reports); a cancelled job order
   | 'CANCELLED';
 export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type PriorityLevel = 'P1' | 'P2' | 'P3' | 'P4';
@@ -52,9 +52,7 @@ export interface JobOrderFormView {
     jobOrder: { id: string; jobOrderNo: string; status: Status } | null;
   } | null;
 }
-export type ReviewFlagCode =
-  | 'impact_missing'
-  | 'possible_duplicate';
+export type ReviewFlagCode = 'impact_missing';
 
 export interface TradeUnit {
   id: string;
@@ -76,7 +74,7 @@ export interface Location {
 
 export interface Photo {
   id: string;
-  // signed storage link, legacy "/uploads/..." path, or null if unavailable
+  // signed storage link, or null if unavailable
   storageUrl: string | null;
 }
 

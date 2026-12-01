@@ -211,9 +211,6 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
     } else if (h['status'] == 'CANCELLED') {
       when = 'Offered ${shortLocalDay(h['assignedAt'])}';
       status = const V2Tag('Reassigned');
-    } else if (jo['status'] == 'CANCELLED') {
-      when = 'Merged with another job';
-      status = const V2Tag('Merged');
     } else {
       final done = h['completedAt'] ?? h['respondedAt'];
       when = [shortLocalDay(done), if (hours != null) daysText(hours)].join(' · ');
@@ -228,9 +225,9 @@ class _TechHistoryTabState extends State<TechHistoryTab> {
       final outcome = switch (h['status']) {
         'DECLINED' => 'Declined',
         'CANCELLED' => 'Given to another technician',
-        _ => jo['status'] == 'CANCELLED' ? 'Merged' : 'Closed',
+        _ => 'Closed',
       };
-      when = when.startsWith('Merged') ? when : '$outcome · $when';
+      when = '$outcome · $when';
       status = const StatusDot('Archived', StKind.neutral);
     }
     return InkWell(

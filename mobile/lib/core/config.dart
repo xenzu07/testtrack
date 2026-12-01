@@ -28,8 +28,7 @@ class AppConfig {
   }
 
   /// Photos come back as signed Supabase Storage links (absolute, valid for a
-  /// limited time) or, for photos not yet migrated, as '/uploads/...' paths on
-  /// the API server. Returns null when the photo is unavailable.
+  /// limited time); a relative path is read from the API server. Returns null when the photo is unavailable.
   static String? mediaUrl(Object? url) {
     if (url is! String || url.isEmpty) return null;
     final lower = url.toLowerCase();
