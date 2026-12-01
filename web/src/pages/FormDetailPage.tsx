@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import { formatDateTime } from '../format';
 import { useRealtime } from '../socket';
-import { Breadcrumb, ErrorBox, Flag, FormStatusBadge, UrgencyAsPriority, RefreshButton } from '../ui';
+import { Breadcrumb, CvsuLetterhead, ErrorBox, Flag, FormStatusBadge, UrgencyAsPriority, RefreshButton } from '../ui';
 import { ArchiveIcon, useArchiveInfo } from '../archive';
 import type { JobOrderFormView } from '../types';
 
@@ -90,6 +90,11 @@ export default function FormDetailPage() {
           {form.archivedAt ? <span className="badge f-ARCHIVED">Archived</span> : <FormStatusBadge status={form.status} />}
           <RefreshButton onClick={() => void load()} />
         </div>
+      </div>
+
+      <div className="card letterhead-card">
+        <CvsuLetterhead />
+        <div className="letterhead-title">Job Order Request Form</div>
       </div>
 
       <div className="grid-2">

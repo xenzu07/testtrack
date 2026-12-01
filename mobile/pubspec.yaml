@@ -37,6 +37,10 @@ flutter:
 
   uses-material-design: true
 
+  assets:
+    # CvSU seal for the Job Order Form letterhead
+    - assets/images/cvsu_logo.png
+
   # Plus Jakarta Sans, the v2 design's typeface, bundled so it works offline
   # (SIL Open Font License, see assets/fonts/OFL.txt)
   fonts:

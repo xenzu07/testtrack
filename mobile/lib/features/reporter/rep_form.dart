@@ -273,6 +273,8 @@ class _RepFormScreenState extends State<RepFormScreen> {
                               physics: signing ? const NeverScrollableScrollPhysics() : null,
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                               children: [
+                                const CvsuLetterhead(),
+                                const SizedBox(height: 16),
                                 const Sub('The GSO needs your signed request before work starts. We filled in what we could from your report.',
                                     size: 13.5),
                                 const SizedBox(height: 16),
@@ -418,6 +420,7 @@ class _RepFormDetailScreenState extends State<RepFormDetailScreen> {
     ];
 
     return MBody(bottom: 40, onRefresh: load, children: [
+      const CvsuLetterhead(),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [PriorityLabel(priorityOf(f)), const SizedBox(width: 8), Flexible(child: formStatus(status))]),
         const SizedBox(height: 8),

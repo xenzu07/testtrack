@@ -750,6 +750,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       physics: signing ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
+        const CvsuLetterhead(),
+        const SizedBox(height: 16),
         const H1('Sign the Job Order Form', size: 22),
         const SizedBox(height: 4),
         const Sub('The GSO needs your signed request before work starts. We filled in what we could from your report.',

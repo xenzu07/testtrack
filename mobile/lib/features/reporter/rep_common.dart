@@ -273,3 +273,38 @@ Future<void> archiveAllListed(
     if (context.mounted) v2Error(context, errorMessage(e));
   }
 }
+
+/// The CvSU letterhead of the campus's paper forms (the seal beside the
+/// university lines), shown at the top of every Job Order Form.
+class CvsuLetterhead extends StatelessWidget {
+  const CvsuLetterhead({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.v;
+    final line = v2Text(size: 11.5, color: c.tx, height: 1.3);
+    return MCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Image.asset('assets/images/cvsu_logo.png', width: 50, semanticLabel: 'Cavite State University seal'),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(children: [
+              Text('Republic of the Philippines', textAlign: TextAlign.center, style: line),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('CAVITE STATE UNIVERSITY',
+                    style: TextStyle(fontFamily: 'serif', fontSize: 15, fontWeight: FontWeight.w700, color: c.tx, height: 1.3)),
+              ),
+              Text('Imus Campus', textAlign: TextAlign.center, style: line.copyWith(fontWeight: FontWeight.w700)),
+              Text('Imus City, Cavite', textAlign: TextAlign.center, style: line),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('General Services Office', textAlign: TextAlign.center, style: v2Text(size: 11.5, color: c.tx2)),
+      ]),
+    );
+  }
+}

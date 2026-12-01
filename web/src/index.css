@@ -1504,3 +1504,17 @@ td .see-all { margin: -6px -10px; }
 .perm-table td, .perm-table th { vertical-align: top; }
 .perm-table th.center, .perm-table td.center { text-align: center; width: 92px; }
 .perm-yes { color: var(--accent); font-weight: 800; }
+
+/* CvSU letterhead on forms (as on the campus's paper forms) */
+.letterhead-card { text-align: center; padding-top: 18px; padding-bottom: 16px; }
+.letterhead { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.letterhead-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.letterhead-row img { flex: none; width: 64px; height: auto; }
+.letterhead-lines { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 12.5px; color: var(--text); }
+.letterhead-name { font-family: 'Times New Roman', Times, serif; font-size: 18px; letter-spacing: 0.3px; }
+.letterhead-office { font-size: 12.5px; color: var(--muted); }
+.letterhead-title { margin-top: 8px; font-size: 17px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text); }
+@media (max-width: 480px) {
+  .letterhead-row img { width: 48px; }
+  .letterhead-name { font-size: 15px; }
+}

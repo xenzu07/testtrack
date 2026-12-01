@@ -240,3 +240,21 @@ export function QuickFilters({
     </div>
   );
 }
+
+/** The CvSU letterhead of the campus's paper forms: the seal beside the university lines. */
+export function CvsuLetterhead({ office = 'General Services Office' }: { office?: string }) {
+  return (
+    <div className="letterhead">
+      <div className="letterhead-row">
+        <img src="/cvsu-logo.png" alt="Cavite State University seal" width={64} height={57} />
+        <div className="letterhead-lines">
+          <span>Republic of the Philippines</span>
+          <strong className="letterhead-name">CAVITE STATE UNIVERSITY</strong>
+          <strong>Imus Campus</strong>
+          <span>Imus City, Cavite</span>
+        </div>
+      </div>
+      {office && <div className="letterhead-office">{office}</div>}
+    </div>
+  );
+}

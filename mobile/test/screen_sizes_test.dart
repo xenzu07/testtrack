@@ -558,8 +558,19 @@ void main() {
     });
 
     testWidgets('Job Order Form: sign it, and its detail', (t) async {
-      await checkScreen(t, 'Sign form', () => const RepFormScreen(reportId: 'r1'), role: 'REPORTER');
-      await checkScreen(t, 'Form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER');
+      // each form carries the CvSU letterhead, as on the paper forms
+      Future<void> letterhead(WidgetTester t) async {
+        // checkScreen scrolled to the bottom; the letterhead is at the top
+        for (var i = 0; i < 6 && find.byType(Scrollable).evaluate().isNotEmpty; i++) {
+          await t.drag(find.byType(Scrollable).first, const Offset(0, 800), warnIfMissed: false);
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        await _settle(t);
+        expect(find.text('CAVITE STATE UNIVERSITY'), findsOneWidget);
+        expect(find.byWidgetPredicate((w) => w is Image && w.semanticLabel == 'Cavite State University seal'), findsOneWidget);
+      }
+      await checkScreen(t, 'Sign form', () => const RepFormScreen(reportId: 'r1'), role: 'REPORTER', act: letterhead);
+      await checkScreen(t, 'Form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER', act: letterhead);
       fakeServer.respond = (o) => o.path == '/job-order-forms/f1' ? form(status: 'DECLINED') : null;
       await checkScreen(t, 'Declined form detail', () => const RepFormDetailScreen(formId: 'f1'), role: 'REPORTER');
     });

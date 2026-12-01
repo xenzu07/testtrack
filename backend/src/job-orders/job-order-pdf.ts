@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { JobOrderFull } from './job-orders.service';
+import { drawLetterhead } from '../common/cvsu-letterhead';
 
 const GREEN = '#1b5e20';
 const GREY = '#667568';
@@ -66,15 +67,12 @@ export function buildJobOrderPdf(
     };
 
     // ---- header ----
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(12)
-      .fillColor('#000000')
-      .text('Cavite State University – Imus Campus', left, 50, { width, align: 'center' });
+    const below = drawLetterhead(doc, left, width);
     doc
       .font('Helvetica')
       .fontSize(10)
-      .text('General Services Office', left, doc.y, { width, align: 'center' });
+      .fillColor(GREY)
+      .text('General Services Office', left, below + 8, { width, align: 'center' });
     doc.moveDown(0.6);
     doc
       .font('Helvetica-Bold')
