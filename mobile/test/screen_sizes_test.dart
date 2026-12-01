@@ -469,6 +469,21 @@ void main() {
       });
     });
 
+    testWidgets('New report: with both reports this month used, the form does not open', (t) async {
+      const msg = 'You have already sent 2 reports this month, the most allowed. You can send a new report from January 1. For an urgent problem, contact the GSO directly.';
+      fakeServer.respond = (o) =>
+          o.path == '/reports/allowance' ? {'limit': 2, 'used': 2, 'remaining': 0, 'message': msg} : null;
+      await checkScreen(t, 'New report limit', () => const RepNewReportScreen(), role: 'REPORTER', act: (t) async {
+        await _settle(t);
+        // the heading may scroll out of view on short screens; the message and Back stay
+        expect(find.text('Back'), findsOneWidget);
+        expect(find.text(msg), findsOneWidget);
+        // no building list, no steps
+        expect(find.text('New Building'), findsNothing);
+        expect(find.text('Next'), findsNothing);
+      });
+    });
+
     testWidgets('My Reports: Archive all in the Done section sends those reports', (t) async {
       final sent = <String>[];
       fakeServer.respond = (o) {

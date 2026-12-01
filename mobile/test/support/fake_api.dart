@@ -287,6 +287,7 @@ class FakeServer implements HttpClientAdapter {
       ];
     }
     if (p == '/reports/similar') return {'exists': false, 'message': null};
+    if (p == '/reports/allowance') return {'limit': 2, 'used': 0, 'remaining': 2, 'message': null};
     if (p.startsWith('/reports/')) return report(form: form());
     if (p == '/job-order-forms/mine') return [form()];
     if (p.startsWith('/job-order-forms/prefill/')) {

@@ -64,6 +64,14 @@ export class ReportsController {
     return { exists, message: exists ? SIMILAR_ONGOING : null };
   }
 
+  // monthly limit: how many reports this reporter may still send (the phone
+  // asks when New report opens)
+  @Roles(Role.REPORTER)
+  @Get('allowance')
+  allowance(@Req() req: any) {
+    return this.reports.allowance(req.user.userId);
+  }
+
   @Roles(Role.REPORTER)
   @Get('mine')
   mine(@Req() req: any, @Query('archived') archived?: string) {

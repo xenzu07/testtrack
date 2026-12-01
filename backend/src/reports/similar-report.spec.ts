@@ -8,7 +8,10 @@ function setup(existing: { status: Status } | null) {
   const prisma = {
     issueCategory: { findUnique: jest.fn().mockResolvedValue({ id: 'cat', severity: 3, defaultTradeUnitId: 'u' }) },
     location: { findUnique: jest.fn().mockResolvedValue({ id: 'loc', isActive: true }) },
-    report: { findFirst: jest.fn().mockResolvedValue(existing ? { id: 'old' } : null) },
+    report: {
+      findFirst: jest.fn().mockResolvedValue(existing ? { id: 'old' } : null),
+      count: jest.fn().mockResolvedValue(0), // within the monthly limit
+    },
   };
   const storage = { uploadImage: jest.fn() };
   const svc = new ReportsService(prisma as never, {} as never, storage as never, {} as never, {} as never);

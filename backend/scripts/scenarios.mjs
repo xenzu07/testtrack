@@ -3,7 +3,8 @@
 // them, with returned forms, repeat reports refused, declines, delays, rework, the job
 // limit and permission checks. Uses the seeded test accounts, so run it
 // against a development database only; it leaves its reports behind
-// (clear them with `npm run reports:clear -- --confirm`).
+// (clear them with `npm run reports:clear -- --confirm`). Start that API with
+// REPORTS_PER_MONTH=0: the test accounts send more than the monthly 2 reports.
 //
 //   npm run scenarios                         # http://localhost:3000
 //   node scripts/scenarios.mjs http://localhost:3100

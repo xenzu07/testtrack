@@ -34,6 +34,8 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   bool askDetails = true;
   bool loading = true;
   String? loadError;
+  // monthly limit (2 reports a month): the server's message when none are left
+  String? limitReached;
 
   String? building;
   String? floor;
@@ -96,6 +98,12 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       final res = await ApiClient.instance.dio.get('/reports/options');
       locations = List<Map<String, dynamic>>.from(res.data['locations']);
       categories = List<Map<String, dynamic>>.from(res.data['categories']);
+      // reports left this month; the server refuses a send over the limit
+      // anyway, so a failed check does not stop the form
+      try {
+        final allow = await ApiClient.instance.dio.get('/reports/allowance');
+        limitReached = allow.data['message'] as String?;
+      } catch (_) {}
       // department and contact number: the reporter's saved details, else the last form
       final me = mounted ? context.read<AuthProvider>().user : null;
       if (me?.department != null && me?.contactNumber != null) {
@@ -118,7 +126,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
     }
     if (mounted) setState(() => loading = false);
     // first step: open the building list straight away
-    if (mounted && loadError == null && step == 0 && building == null) {
+    if (mounted && loadError == null && limitReached == null && step == 0 && building == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => guideWhere());
     }
   }
@@ -372,6 +380,10 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
         setState(() => similar = errorMessage(e));
         goTo(1);
       }
+      // this month's reports are used up (sent from another phone meanwhile)
+      if (e is DioException && e.response?.statusCode == 429) {
+        setState(() => limitReached = errorMessage(e));
+      }
       return;
     }
     String? formNo;
@@ -394,7 +406,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
       child: Builder(builder: (context) {
         final c = context.v;
         return PopScope(
-          canPop: sent != null,
+          canPop: sent != null || limitReached != null,
           onPopInvokedWithResult: (popped, _) {
             if (popped || sending) return;
             if (step > 0) {
@@ -414,7 +426,9 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                           V2Button('Try again', block: true, onPressed: load),
                         ]),
                       )
-                    : sent != null
+                    : limitReached != null
+                        ? _limitReached()
+                        : sent != null
                         ? _sent()
                         : Column(children: [
                             MTop(padding: const EdgeInsets.fromLTRB(20, 18, 20, 6), children: [
@@ -434,7 +448,7 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
                             // step's scroll position
                             Expanded(child: KeyedSubtree(key: ValueKey(step), child: [_where, _what, _impact, _sign][step]())),
                           ]),
-            bottomNavigationBar: loading || loadError != null
+            bottomNavigationBar: loading || loadError != null || limitReached != null
                 ? null
                 : sent != null
                     ? _sentBar()
@@ -768,6 +782,15 @@ class _RepNewReportScreenState extends State<RepNewReportScreen> {
   }
 
   /* --------------------------------------------------------------- sent */
+
+  // no reports left this month: say so, and when it starts again
+  Widget _limitReached() => SafeArea(
+        child: MBody(top: 24, children: [
+          const H1('Monthly limit reached', size: 22),
+          Note.text(limitReached!, icon: V2Icons.alert),
+          V2Button('Back', block: true, onPressed: () => Navigator.pop(context)),
+        ]),
+      );
 
   Widget _sent() {
     final c = context.v;

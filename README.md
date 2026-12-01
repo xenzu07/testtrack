@@ -66,6 +66,8 @@ Every status change is written to the `StatusLog` table, so each report has a co
 
 **One report per problem:** a new report is refused while the same building, floor, room and category already has an ongoing report (from anyone): "A similar report is already being processed. Please report a different issue or try submitting again later." The app checks this as soon as the problem is chosen (`GET /reports/similar`) and the server checks again on submit.
 
+**Monthly limit (a precaution):** each reporter can send at most 2 reports per calendar month (campus time). Every report sent that month counts; a refused repeat was never created, so it does not. A third report is refused with 429 and the date the count starts again; the app checks when New report opens (`GET /reports/allowance`) and shows "Monthly limit reached" instead of the form. `REPORTS_PER_MONTH` changes the number (0 turns it off). See `src/reports/report-limit.ts`.
+
 **Priority (set by the system):** `P1` Critical, `P2` High, `P3` Medium, `P4` Low. Reporters do not choose an urgency; the priority is calculated from the category's severity and the reporter's answers about safety hazards, whether the room can still be used, and how many people are affected (see `src/priority/priority-scoring.ts`). A coordinator can confirm or override it with a reason. The report's `urgency` field always matches the priority. The score runs from 0 to 100 (severity 30, safety hazard 30, room unusable 20, people affected 20; P1 from 70, P2 from 50, P3 from 30). To adjust the algorithm, change `PRIORITY_WEIGHTS` and `THRESHOLDS` in that file (the weights must still total 100; a test checks this), then run `npm run priority:backfill` to recalculate existing reports.
 
 **Archive:** closed reports and their job orders leave the everyday lists 7 days after closing (`ARCHIVE_AFTER_DAYS`), accepted Job Order Forms 7 days after acceptance (`FORM_ARCHIVE_AFTER_DAYS`), and reporters and technicians can tidy their own phone lists (`MOBILE_ARCHIVE_AFTER_DAYS`). Archived items stay in analytics and can be restored.
@@ -199,6 +201,7 @@ Fill in `backend/.env` (every variable is explained in `.env.example`):
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Browser push (optional) |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | Phone push (optional) |
 | `ARCHIVE_AFTER_DAYS`, `FORM_ARCHIVE_AFTER_DAYS`, `MOBILE_ARCHIVE_AFTER_DAYS` | Automatic archive (default 7 days each; 0 turns it off) |
+| `REPORTS_PER_MONTH` | Reports each reporter may send per calendar month (default 2; 0 turns the limit off) |
 | `APP_ENV` | `production`, `staging` or `development` (default: production when `NODE_ENV=production`). Test-account tools are off in production |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_NAME` | Only for `npm run superadmin:create` (optional `DEVELOPER_*` outside production) |
 
@@ -378,7 +381,7 @@ Base URL: `http://localhost:3000` locally, `https://facilitrack-api.onrender.com
 | Area | Routes |
 |---|---|
 | Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout-all`, `GET /auth/departments`, `PATCH /auth/me/details` |
-| Reports | `GET /reports/options`, `GET /reports/similar?locationId=&categoryId=`, `POST /reports` (multipart, photo required), `GET /reports/mine`, `GET /reports`, `GET /reports/:id`, `PATCH /reports/:id/review`, `PATCH /reports/:id/route`, `POST /reports/:id/feedback` |
+| Reports | `GET /reports/options`, `GET /reports/similar?locationId=&categoryId=`, `GET /reports/allowance`, `POST /reports` (multipart, photo required), `GET /reports/mine`, `GET /reports`, `GET /reports/:id`, `PATCH /reports/:id/review`, `PATCH /reports/:id/route`, `POST /reports/:id/feedback` |
 | Job Order Forms | `GET /job-order-forms/prefill/:reportId`, `POST /job-order-forms`, `GET /job-order-forms/mine`, `GET /job-order-forms`, `GET /job-order-forms/:id`, `POST /job-order-forms/:id/receive`, `/approve`, `/decline`, `GET /job-order-forms/:id/pdf` |
 | Routing | `GET /routing/queue`, `GET /reports/:id/recommendation`, `GET` / `POST /reports/:id/priority` |
 | Job orders | `POST /job-orders`, `GET /job-orders`, `GET /job-orders/assigned`, `GET /job-orders/technicians`, `GET /job-orders/:id`, `PATCH /job-orders/:id/technician`, `POST /job-orders/:id/accept`, `/decline`, `PATCH /job-orders/:id/status`, `POST /job-orders/:id/progress`, `/delay`, `/resume`, `PATCH /job-orders/:id/verify`, `GET /job-orders/:id/pdf` |
@@ -398,6 +401,7 @@ Base URL: `http://localhost:3000` locally, `https://facilitrack-api.onrender.com
 | 401 | Missing, expired, or invalid token, or wrong password |
 | 403 | Your role is not allowed, or the job or report is not yours |
 | 404 | Record not found |
+| 429 | Too many requests: this month's reports are used up, or too many sign-in attempts |
 | 409 | Conflict: a similar report is already being processed, a job order already exists, or the technician is at the active-job limit |
 
 ---
@@ -463,7 +467,7 @@ cd web && npm run build                     # type check and build
 cd mobile && flutter analyze && flutter test
 ```
 
-`npm run scenarios` runs end-to-end checks against a running API with the seeded test accounts. It creates reports, so use it on a development database only and clear them afterwards with `npm run reports:clear -- --confirm`.
+`npm run scenarios` runs end-to-end checks against a running API with the seeded test accounts; start that API with `REPORTS_PER_MONTH=0`, since the test accounts send more than 2 reports. It creates reports, so use it on a development database only and clear them afterwards with `npm run reports:clear -- --confirm`.
 
 For the thesis test log, keep the columns **Test ID, Scenario, Steps, Expected, Actual, Pass/Fail, Date**, and run the demo path: **reporter submits and signs → coordinator accepts the request and creates the job order → technician accepts, starts and finishes → coordinator verifies → reporter rates the repair.**
 
@@ -548,6 +552,7 @@ The live site and local development share one database, so a schema change reach
 8. **The system records and communicates information.** It does not purchase materials, approve budgets, or perform repairs.
 9. **Technicians only move their own jobs**, along `ASSIGNED → IN_PROGRESS → COMPLETED` (with `DELAYED` and back); only a coordinator closes a job, by verifying the work.
 10. **One report per problem.** A report is refused while the same room and category already has an ongoing report; there is no duplicate linking.
+12. **Two reports per reporter per month.** Checked before the photo upload and again inside the create transaction (with a per-reporter lock), so two quick sends cannot both pass.
 11. **Archiving hides, never deletes.** Archived reports, jobs and forms stay in analytics and can be restored.
 
 ---

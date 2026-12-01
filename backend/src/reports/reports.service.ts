@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Prisma, Role, Status, Urgency } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -21,6 +23,7 @@ import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { PriorityService } from '../priority/priority.service';
 import { URGENCY_FOR_LEVEL, scorePriority } from '../priority/priority-scoring';
 import { P, can } from '../auth/permissions';
+import { ReportAllowance, allowance, monthWindow, reportsPerMonth } from './report-limit';
 
 // Internal triage data that reporters do not see. They do see the resulting
 // level as "urgency" (Low / Medium / High / Critical, set by the system) and
@@ -76,6 +79,13 @@ const reportInclude = {
   logs: { orderBy: { createdAt: 'asc' } },
   feedback: true,
 } satisfies Prisma.ReportInclude;
+
+/** Refused: the reporter has used this month's reports (429 Too Many Requests). */
+class ReportLimitReached extends HttpException {
+  constructor(message: string) {
+    super({ statusCode: HttpStatus.TOO_MANY_REQUESTS, message, error: 'Monthly report limit' }, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
 
 /** Shown to a reporter whose report repeats one still being handled. */
 export const SIMILAR_ONGOING =
@@ -149,6 +159,11 @@ export class ReportsService {
       );
     }
 
+    // monthly limit (see report-limit.ts): checked before the photo upload,
+    // and again inside the transaction below so two quick sends can't both pass
+    const before = await this.allowance(userId);
+    if (before.message) throw new ReportLimitReached(before.message);
+
     // one report per problem: refused while the same kind of problem in the
     // same room is still being handled (by anyone's report)
     if (await this.similarOngoing(dto.locationId, dto.categoryId)) {
@@ -174,6 +189,12 @@ export class ReportsService {
     let created;
     try {
       created = await this.prisma.$transaction(async (tx) => {
+        if (before.limit !== null) {
+          // one send at a time per reporter, then count again
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'report-limit:' + userId}))`;
+          const now = await this.allowance(userId, tx);
+          if (now.message) throw new ReportLimitReached(now.message);
+        }
         const report = await tx.report.create({
           data: {
             id: reportId,
@@ -341,6 +362,14 @@ export class ReportsService {
     // the reporter is told "Your ... report is being reviewed."
     this.notifications.emit({ type: 'report.routed', reportId: id, actorId: userId, note: '' });
     return { changed: true };
+  }
+
+  /** How many reports this reporter may still send this month. */
+  async allowance(userId: string, db: Prisma.TransactionClient = this.prisma): Promise<ReportAllowance> {
+    const limit = reportsPerMonth();
+    const { start, next } = monthWindow();
+    const used = await db.report.count({ where: { reporterId: userId, createdAt: { gte: start } } });
+    return allowance(limit, used, next);
   }
 
   async findMine(userId: string, archived = false) {
