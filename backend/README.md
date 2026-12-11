@@ -40,6 +40,7 @@ care, and run `reports:clear` or `scenarios` only when you mean to.
 | `npm run categories:update [-- --confirm]` | Sync report categories with `src/reports/category-catalog.ts` |
 | `npx ts-node prisma/sync-locations.ts [--apply]` | Sync campus locations with `prisma/locations-data.ts` |
 | `npm run reports:clear [-- --confirm]` | Delete every report and everything tied to it (cannot be undone) |
+| `npm run reports:delete -- <JO number \| text> [--confirm]` | Delete one report and everything tied to it (preview without `--confirm`) |
 | `npm run reports:demo [-- --dry-run \| --remove]` | Add 7 sample reports, P1 to P4, for demos (`--remove` takes them away) |
 | `npm run priority:backfill [-- --dry-run]` | Recalculate priorities of existing reports |
 | `npm run scenarios` | End-to-end checks against a running API (creates reports) |

@@ -233,6 +233,7 @@ An empty script means it matches.
 | `npx ts-node prisma/sync-locations.ts [--apply]` | Brings the locations in line with `prisma/locations-data.ts` (dry run without `--apply`) |
 | `npm run categories:update [-- --confirm]` | Brings the report categories in line with the catalog (preview without `--confirm`) |
 | `npm run reports:clear [-- --confirm]` | Deletes every report and everything tied to it, including stored files (preview without `--confirm`; cannot be undone) |
+| `npm run reports:delete -- <JO number \| report id \| text> [--confirm]` | Deletes one report and everything tied to it, including its stored files (preview without `--confirm`; cannot be undone) |
 | `npm run reports:demo [-- --dry-run \| --remove]` | Adds 7 sample reports for demos (2 × P1, 2 × P2, 2 × P3, 1 × P4), filed by two demo reporters that cannot sign in; `--remove` takes them away again |
 | `npm run priority:backfill [-- --dry-run]` | Recalculates the priority of existing reports |
 | `npm run scenarios` | End-to-end checks against a running API (creates reports: development database only) |

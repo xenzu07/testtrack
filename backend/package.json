@@ -29,6 +29,7 @@
     "db:merge-duplicates": "prisma db execute --file prisma/sql/005_merge_duplicate_job_orders.sql --schema prisma/schema.prisma",
     "reports:clear": "ts-node scripts/clear-reports.ts",
     "reports:demo": "ts-node scripts/demo-reports.ts",
+    "reports:delete": "ts-node scripts/delete-report.ts",
     "categories:update": "ts-node scripts/update-categories.ts",
     "scenarios": "node scripts/scenarios.mjs",
     "db:phase6": "prisma db execute --file prisma/sql/006_phase6_job_order_forms.sql --schema prisma/schema.prisma",
